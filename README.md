@@ -1,0 +1,65 @@
+# school-map
+
+可以在浏览器里自由飞行、贴地步行的三维校园地图。场景以华南理工大学大学城校区为原型，覆盖 66 个建筑模型、42 条车行道线及周边约 13.2 公里见方的区域。模型由 Python 生成，浏览器端使用 Three.js 和 WebGL 2。
+
+## 运行地图
+
+仓库已包含运行资源。在项目根目录执行以下命令，然后打开 [本地地图](http://127.0.0.1:8000/)。
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1 --directory web
+```
+
+需要断网使用时，运行 `python pack.py`。它只使用 Python 标准库，把运行资源合并到 `华工大学城3D地图.html`，可双击打开。使用支持 WebGL 2 的新版 Chrome 或 Edge。
+
+## 操作
+
+| 功能 | 操作 |
+| --- | --- |
+| 定位 | 输入楼号或地名，例如 B11、C3、甲工路，按回车 |
+| 移动与转向 | WASD 移动，左键拖动或方向键转向，滚轮沿视线前进或后退 |
+| 高度与速度 | E 上升，Q 下降，Shift 加速，V 精细移动 |
+| 漫游 | G 切换飞行与步行，双击地面或点击小地图前往 |
+| 显示 | B 切换春季花木，H 隐藏或恢复界面，Home 返回校园 |
+| 触屏 | 左摇杆移动，右侧滑动转向，双指捏合控制进退 |
+
+## 重新建模
+
+建议使用 Python 3.13 和独立虚拟环境。仓库包含校区几何数据和周边地图切片，生成场景时无需再访问地图服务。下面的命令均从仓库根目录执行。
+
+```sh
+python -m pip install -r requirements.txt
+python region.py
+python horizon.py
+python city.py
+python navigation.py
+python study/walkcheck.py
+python pack.py
+```
+
+| 目录或文件 | 用途 |
+| --- | --- |
+| `source/` | 楼翼、道路、草地、题字和建筑构件 |
+| `data/` | OpenFreeMap 矢量切片与精简后的 OpenStreetMap 标注数据 |
+| `region.py`、`horizon.py` | 区域模型、地面纹理、地平线及地名索引 |
+| `city.py`、`terrain.py`、`studio.py` | 组织校园场景、定位道路与水体、生成网格 |
+| `navigation.py` | 生成步行高度和近地遮蔽数据 |
+| `web/` | 网页、Three.js、纹理、模型和搜索数据 |
+| `study/` | 桥面和台阶步行采样、键盘与触屏回归测试 |
+
+只调整校园构件时，从 `python city.py` 开始即可。只修改网页时，刷新本地服务，或运行 `python pack.py` 更新离线地图。自建静态站点时，请原样提供两个 `.gz` 文件，客户端会自行解压。
+
+### 浏览器测试
+
+完成离线打包后，在已安装 Edge 和 Node.js 20 或更高版本的环境运行以下命令。使用 Chrome 时可先把环境变量 `BROWSER_CHANNEL` 设为 `chrome`。
+
+```sh
+npm ci
+npm test
+```
+
+## 资料和限制
+
+- 校区平面参考[广州市规划和自然资源局公示图](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf)和[校园导览](https://www.thepaper.cn/newsDetail_forward_34022634)。外立面参考[宿舍实拍](https://www.sohu.com/a/335445885_256930)、[研究生宿舍竣工资料](https://www.gcpo.com.cn/gcpo/c100027/202605/09e93b9448424a38bfae1d9233215344.shtml)、[B11 实验室介绍](https://ugainian.com/news/n-8512.html)等。参考照片未收入仓库。
+- 校外地图来自 [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/) 和 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。OpenStreetMap 数据依据 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) 提供。Three.js 许可见 [THREE-LICENSE.txt](web/vendor/THREE-LICENSE.txt)。
+- 不同年份的照片和图纸存在差异。30 条道路仍缺少能确认整段现状的照片，部分宿舍外观沿用同区参考。楼高、绿化、地形和通行条件含估算，仅供虚拟漫游，不适合测绘或真实通行判断。

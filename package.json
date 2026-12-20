@@ -1,0 +1,10 @@
+{
+  "name": "school-map",
+  "private": true,
+  "scripts": {
+    "test": "node study/flight.cjs && node study/touch.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

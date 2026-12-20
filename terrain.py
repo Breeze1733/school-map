@@ -1,0 +1,204 @@
+from studio import *
+
+A = atan2(-170, 278)
+
+
+def axial(p):
+    return rotate(p, A, origin=(0, 0), use_radians=True)
+
+
+def path(s):
+    return [tuple(map(float, z.split(","))) for z in s.split()]
+
+
+# Control chain in sheet metres. Replace approximate stations with matched linework vertices.
+survey = []
+for name in ["大市政-中心线", "00-6月8日调整后道路中心线", "自编-道路中线"]:
+    for i, l in chains(name):
+        if l.length > 3.5:
+            survey.append(l)
+index = sh.STRtree(survey)
+
+
+def trace(s, limit=3.7):
+    guide = curve(path(s), 2)
+    q = []
+    for i in index.query(guide, predicate="dwithin", distance=limit):
+        seg = survey[i]
+        a, b = seg.coords[0], seg.coords[-1]
+        if abs(guide.project(Point(a)) - guide.project(Point(b))) < dist(a, b) * 0.946:
+            continue
+        for x, y in seg.coords:
+            p = Point(x, y)
+            t = guide.project(p)
+            if t > 1 and t < guide.length - 1 and guide.distance(p) < limit:
+                q.append((t, x, y))
+    q.sort()
+    nodes = [(0, *guide.coords[0])]
+    for t, x, y in q + [(guide.length, *guide.coords[-1])]:
+        if t - nodes[-1][0] < 1:
+            continue
+        if t - nodes[-1][0] > 37:
+            j = nodes[-1][0]
+            for u in np.arange(j + 11, t - 9, 9):
+                nodes.append((u, *guide.interpolate(u).coords[0]))
+        nodes.append((t, x, y))
+    return L([guide.coords[0], *[(x, y) for _, x, y in nodes[1:]], guide.coords[-1]]).simplify(0.14)
+
+
+def snap(g, p):
+    return g.interpolate(g.project(Point(p))).coords[0]
+
+
+NW = trace("-703,649 -470,740 -280,814 -106,865 119,878 377,891 476,874", 6)
+W = trace("-703,649 -670,602 -643,549 -631,483 -635,416 -654,365 -701,257", 5)
+SW = trace("-701,257 -388,-78 -200,-286 123,-633")
+SE = trace("123,-633 330,-305 416,-188 548,-48", 5)
+# The peninsula has a concave east edge. Use short, controlled arc stations along the outer road.
+E = trace(
+    "476,874 471,779 456,720 428,626 371,514 338,469 283,402 253,367 230,325 215,269 214,230 221,191 248,128 279,91 316,62 371,35 548,-48",
+    4,
+)
+rim = P([p for g in [SW, SE, L(list(E.coords)[::-1]), L(list(NW.coords)[::-1]), W] for p in g.coords]).buffer(
+    0
+)
+
+mid = trace(
+    "-388,-78 -351,-7 -298,135 -266,289 -254,411 -237,507 -201,596 -151,684 -123,749 -109,807 -104,862", 5
+)
+roads = [(NW, 22), (W, 19), (SW, 19), (SE, 24), (E, 14.5), (mid, 27)]
+loop = trace(
+    "-105,117 -105,399 -96,438 -71,469 -29,489 4,494 47,515 78,546 98,587 136,591 193,589 239,598 278,612 302,604 326,586 345,551 344,521 322,486 270,430 227,380 199,330 185,268 184,220 194,173 214,127 242,88 274,53 333,19 354,-6 357,-34 344,-64 181,-328 158,-349 120,-357 87,-348 61,-325 -146,-103 -171,-62 -170,-28 -157,12 -132,47 -112,91 -105,117",
+    4,
+)
+roads.append((loop, 9))
+
+
+def road(s, w=9, connect=None, fit=True):
+    g = trace(s) if fit else curve(path(s), 1)
+    ps = list(g.coords)
+    if connect:
+        for idx, j in zip((0, -1), connect):
+            if j is not None:
+                ps[idx] = snap(roads[j][0], ps[idx])
+    roads.append((L(ps).simplify(0.12), w))
+
+
+road(
+    "-308,802 -285,735 -290,668 -313,611 -354,555 -401,488 -420,419 -420,354 -405,282 -371,219 -322,184 -283,182",
+    9,
+    (0, 5),
+)  # 7
+road("105,877 105,632 101,601 95,580 85,558", 9, (0, 6))
+road("-286,175 -194,117 -104,117", 9, (5, 6))
+road("-191,117 -165,94 -152,56 -153,25 -163,1", 8.5, (9, 6))
+road(
+    "106,830 190,830 255,845 315,857 409,852 445,832 452,796 427,697 395,610 373,565 357,556 340,569",
+    8.8,
+    (8, 6),
+)
+road("105,830 -19,830 -30,830 -30,819 -30,764 -30,755 -19,755 105,755", 5, (8, 8))
+road("-699,211 -588,240 -386,240", 8.7, (2, 7))
+road("-642,560 -468,560 -352,557", 7.6, (1, 7), False)
+road("-200,-286 -108,-159 -101,-145", 9, (2, 6))
+road("-167,-243 -127,-265 -148,-296 -90,-359 54,-517 150,-517 178,-480 178,-336", 6, (15, 6))
+road("178,-357 229,-382 227,-395 162,-502", 5, (16, 16))
+road("-83,-268 -83,-359 -16,-359 -16,-418", 5, (None, 16))
+road("-644,403 -591,403 -590,425 -523,425 -519,413 -422,413", 4.8, (1, 7), False)
+road("-590,404 -590,384 -528,384 -521,393 -421,393", 4.8, (19, 7), False)
+road("-435,240 -434,200 -398,171 -376,127 -405,85 -403,57 -421,39 -428,15 -455,-6", 5.6, (13, 2), False)
+road("-518,560 -518,611 -518,618 -507,618 -394,618 -386,618 -386,627 -386,690 -289,691", 4.8, (14, 7), False)
+road("214,126 260,94", 7.4, (6, 4))
+for sign in (-1, 1):
+    p = [xy(a, sign * b, A) for a, b in [(326, 33), (355, 33), (369, 32), (376, 20), (377, 7)]]
+    p[0] = snap(loop, p[0])
+    roads.append((curve(p), 9.4))
+roads.append((L([xy(369, 0, A), snap(SE, xy(441, 0, A))]), 35))
+road("240,466 240,413 247,407", 4.8, (None, 6))
+road("241,467 268,465 289,449", 4.8, (27, 6))
+road("355,-29 379,0 441,-19 468,-45 434,-98 402,-152 392,-204", 5.2, (6, 3), False)
+road("258,-211 312,-248 314,-270", 5, (6, 3), False)
+import streets
+
+streets.combine(roads)
+from calibrate import align
+
+align(roads)
+mid = roads[5][0]
+loop = roads[6][0]
+
+
+def roadway(margin):
+    strips = [g.buffer(w / 2 + margin, quad_segs=5) for g, w in roads]
+    strips[26] = roads[26][0].buffer(17.5 + margin, cap_style="flat")
+    strips.append(axial(box(366.2, -26.4, 375, 25.8)).buffer(margin))
+    return join(strips).buffer(4.9, quad_segs=4).buffer(-4.9, quad_segs=4).simplify(0.085)
+
+
+drive = roadway(0)
+border = roadway(2.58)
+lawns = sh.from_wkb(Path("source/lawns.wkb").read_bytes())
+# Water edge taken from the drainage layer. Gaps below walkways are interpolated.
+pond = P(
+    [
+        (17, 126),
+        *points(35190),
+        *points(35191)[::-1],
+        (62, 241),
+        (60, 281),
+        (65, 322),
+        (74, 344),
+        (76, 357),
+        (87, 357),
+        (87, 393),
+        (91, 412),
+        (91, 436),
+        (99, 437),
+        (99, 478),
+        (108, 478),
+        (108, 482),
+        (128, 482),
+        (159, 496),
+        (209, 492),
+        (235, 475),
+        (261, 483),
+        (273, 519),
+        (272, 539),
+        (249, 568),
+        (225, 578),
+        (158, 577),
+        (139, 570),
+        (155, 546),
+        (149, 537),
+        (132, 545),
+        (114, 560),
+        (95, 534),
+        (73, 515),
+        (66, 497),
+        (79, 481),
+        (79, 449),
+        (79, 366),
+        (34, 366),
+        (34, 378),
+        (17, 378),
+    ]
+).buffer(0)
+isle = ease(P(path("196,517 193,505 204,495 221,505 215,521 233,537 222,547 198,551 192,539 202,525")), 4)
+pond = pond.difference(isle)
+bay = (
+    P(path("15,107 85,107 115,95 125,47 103,11 66,-12 42,0 12,48"))
+    .difference(disk(0, 0, 47, 60))
+    .difference(ease(box(32, 37, 120, 102), 24))
+)
+pond = pond.union(bay).union(ease(P(path("-70,-134 -44,-100 -5,-84 8,-110 -20,-123 -42,-157")), 10))
+water = pond.difference(border)
+promenade = streets.shore_walk(water)
+landscape = (
+    lawns.intersection(rim)
+    .difference(
+        join([border, water.buffer(0.41), line(promenade, 5.3), disk(0, 0, 64), axial(box(57, -36, 322, 36))])
+    )
+    .buffer(-0.17)
+    .buffer(0.17)
+    .simplify(0.13)
+)

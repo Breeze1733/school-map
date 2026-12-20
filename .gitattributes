@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.wkb binary
+*.gz binary
+*.pbf binary
+*.png binary
+*.webp binary
+web/vendor/*.js linguist-vendored
+data/** linguist-generated
+source/** linguist-generated
+web/places.json linguist-generated

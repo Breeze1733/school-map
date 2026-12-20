@@ -1,0 +1,110 @@
+"""Campus ground layer for feet and obstacle-aware landing; independent of the camera."""
+
+from terrain import *
+import cv2
+
+N = 3600
+scale = 2
+
+
+def coord(x, y):
+    return np.array([x * scale + N / 2, N / 2 + (135 - y) * scale])
+
+
+def px(pts):
+    return np.rint(np.asarray(pts) * [scale, -scale] + [N / 2, N / 2 + 135 * scale]).astype("int32")
+
+
+def fill(mat, geom, value):
+    for g in parts(geom):
+        cv2.fillPoly(mat, [px(ring.coords) for ring in (g.exterior, *g.interiors)], value)
+
+
+nav = np.zeros((N, N), np.uint8)
+height = np.full((N, N), 5, np.uint8)
+walls = np.full((N, N), 255, np.uint8)
+fill(nav, water, 98)
+fill(height, drive, 0)
+fill(height, disk(0, 0, 55.8, 90), 39)
+fill(height, arc(0, 0, 55.6, 67, radians(97), radians(223)), 39)
+fill(height, arc(0, 0, 55.7, 75.1, A - 0.458, A + 0.458), 21)
+for j in range(6):
+    fill(height, arc(0, 0, 55.72 + j * 0.68, 56.4 + j * 0.68, A - 0.458, A + 0.458), round(39 - j * 3.14))
+for j in range(6):
+    fill(height, axial(rect(75.1 + j * 0.65, 0, 0.65, 24)), round(20.6 - 2.92 * j))
+for j in range(28):
+    s = 54.1 + j * 0.36 + (1.69 if j >= 14 else 0)
+    fill(height, axial(rect(-s, 0, 0.41, 22)), round(38.1 + 3.08 * j))
+fill(height, axial(rect(-59.84, 0, 1.82, 22)), 78)
+fill(height, axial(rect(-68.47, 0, 5.77, 22)), 122)
+fill(height, axial(rect(22.7, 0, 3.5, 11)), 47)
+for g in [L([(14, 255), (37, 255), (37, 244), (71, 244)]), L([(36, 25), (68, 46)])]:
+    fill(height, line(g, 6), 8)
+    fill(nav, line(g, 6), 0)
+
+
+# Draw the elevated walk layer directly from the same triangles as the renderer.
+def deck_triangles(tris):
+    for tri in tris:
+        a, b, c = tri
+        u = b - a
+        v = c - a
+        det = u[0] * v[1] - u[1] * v[0]
+        if abs(det) < 0.0001:
+            continue
+        I, J = px(tri[:, :2]).min(0) - 1
+        K, M = px(tri[:, :2]).max(0) + 2
+        Y, X = np.ogrid[J:M, I:K]
+        dx = (X - N / 2) / scale - a[0]
+        dy = 135 + (N / 2 - Y) / scale - a[1]
+        U = (dx * v[1] - dy * v[0]) / det
+        V = (dy * u[0] - dx * u[1]) / det
+        mask = (U >= -0.002) & (V >= -0.002) & (U + V <= 1.002)
+        grid = height[J:M, I:K]
+        grid[mask] = np.maximum(grid[mask], np.rint((a[2] + U * u[2] + V * v[2])[mask] * 20))
+        nav[J:M, I:K][mask] = 24
+
+
+for j in range(8):
+    fill(height, axial(rect(316.7 + j * 0.59, 0, 0.6, 62)), round(3.4 + 2.26 * (7 - j)))
+for j in range(47):
+    fill(height, axial(rect(293.25 + j * 0.5, 0, 0.51, 62)), round(3.8 + 0.335 * j))
+for j in range(4):
+    fill(height, axial(rect(363.91 - j * 1.52, -0.56, 1.53, 11.95)), round(4.4 + j * 3.52))
+fill(height, axial(rect(355.9, -0.56, 6.71, 11.95)), 15)
+for path in ["web/region.gz", "web/campus.gz"]:
+    with gzip.open(path, "rb") as fin:
+        meta = json.loads(fin.read(int.from_bytes(fin.read(4), "little")))
+        for name, n, f in meta["mesh"]:
+            pts = np.frombuffer(fin.read(n * 12), "<f4").reshape((-1, 3))
+            face = np.frombuffer(fin.read(f * 16), "<u4").reshape((-1, 4))[:, :3]
+            if name.startswith("deck/"):
+                deck_triangles(pts[face])
+            if not name.startswith(("city/", "block/")):
+                continue
+            xyz = pts[face]
+            xyz = xyz[(xyz[:, :, 2].min(1) > 3.1) & (np.abs(xyz[:, :, :2]).max((1, 2)) < 1040)]
+            # Ignore the vertical faces for top projection.
+            diff = xyz[:, 1:, :2] - xyz[:, :1, :2]
+            a = np.abs(diff[:, 0, 0] * diff[:, 1, 1] - diff[:, 0, 1] * diff[:, 1, 0])
+            for tri in px(xyz[a > 0.06, :, :2]):
+                cv2.fillConvexPoly(walls, tri, 0)
+for name, rows in meta["instances"].items():
+    if name == "trees/shrub":
+        continue
+    for x, y, z, w, a, b in rows:
+        cv2.circle(walls, tuple(np.rint(coord(x, y)).astype(int)), 2, 0, -1)
+nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
+# Add indirect contact shade beneath the actual crowns. Do not change nav or deck height.
+foliage = np.zeros_like(nav)
+for name, rows in meta["instances"].items():
+    if not name.startswith("trees/") or name == "trees/shrub":
+        continue
+    for x, y, z, a, r, h in rows:
+        u, v = np.rint(coord(x, y)).astype(int)
+        cv2.circle(foliage, (u, v), max(1, round(r * 1.82)), 68, -1)
+canopy = cv2.GaussianBlur(foliage, (21, 21), 4.1)
+ambient = cv2.distanceTransform(walls, cv2.DIST_L2, 3)
+ambient = np.rint(255 - 95 * np.exp(-ambient / 6)).astype(np.uint8)
+ambient = cv2.subtract(ambient, canopy)
+cv2.imwrite("web/ground.png", cv2.merge([ambient, nav, height]), [cv2.IMWRITE_PNG_COMPRESSION, 8])

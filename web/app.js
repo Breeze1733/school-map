@@ -1,0 +1,886 @@
+import * as T from 'three'
+const $=s=>document.querySelector(s), V=(...a)=>new T.Vector3(...a)
+const {sin,cos,PI,atan2,asin,hypot,min,max,abs}=Math, deg=PI/180,clamp=T.MathUtils.clamp
+const up=V(0,0,1),right=V(),forward=V(),vertical=V(),mat=new T.Matrix4()
+const cam=new T.PerspectiveCamera(58,1,.18,48000),pos=cam.position
+const scene=new T.Scene(), textures={}, grounds=[], places=[], stands=[], foliage=[], closeups=[]
+let terrain,field,renderer,canvas,sun,info,miniMap,mapped=true,selected,focusFlight,dirty=true
+let yaw=0,pitch=0,roll=0,walking=false,stick=[0,0],timer,previous=0,miniSpan=0
+const held=new Set(),pointers=new Map(),plane=new T.Plane(up,0)
+const bin=window.DATA||{}
+function invalidate(){dirty=true}
+function message(s,duration=2700){
+ clearTimeout(timer);$('#tip').textContent=s;$('#tip').hidden=false
+ timer=setTimeout(()=>$('#tip').hidden=true,duration)
+}
+async function binary(file){
+ const str=bin[file]
+ if(!str)return await (await fetch(file)).blob()
+ const data=Uint8Array.fromBase64?Uint8Array.fromBase64(str):Uint8Array.from(atob(str),ch=>ch.charCodeAt(0))
+ delete bin[file];return new Blob([data])
+}
+async function loadTexture(key){
+ const blob=await binary(key+'.webp'),src=URL.createObjectURL(blob)
+ const texture=await new T.TextureLoader().loadAsync(src)
+ URL.revokeObjectURL(src);texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace
+ textures[key]=texture
+ if(key==='land'){
+  miniMap=document.createElement('canvas');miniMap.width=miniMap.height=3072
+  miniMap.getContext('2d').drawImage(texture.image,0,0,3072,3072)
+ }
+ $('progress').value++
+}
+function setup(){
+ renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false})
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFShadowMap
+ renderer.shadowMap.autoUpdate=false
+ canvas=renderer.domElement;canvas.id='world';document.body.prepend(canvas)
+ const resize=()=>{
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight)
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();invalidate()
+ }
+ resize();addEventListener('resize',resize)
+ scene.fog=new T.FogExp2(0xc6dce8,.00032)
+ const hemi=new T.HemisphereLight(0xe4f1ff,0xd7b894,1.78);hemi.position.copy(up);scene.add(hemi)
+ sun=new T.DirectionalLight(0xfff1d9,2.27);sun.castShadow=true
+ sun.shadow.mapSize.setScalar(min(renderer.capabilities.maxTextureSize,innerWidth<700?2048:4096))
+ sun.shadow.bias=-.000018;sun.shadow.normalBias=.055
+ scene.add(sun,sun.target)
+ const sky=new T.Mesh(new T.SphereGeometry(36500,36,18),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  vertexShader:`varying vec3 direction;
+   void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 direction;
+   void main(){
+    vec3 d=normalize(direction);
+    float h=pow(max(d.z,0.),.53);
+    vec3 col=mix(vec3(.64,.76,.827),vec3(.089,.34,.64),h);
+    float sp=max(0.,dot(d,normalize(vec3(.76,-.55,.86))));
+    col+=vec3(1.,.83,.58)*(.18*pow(sp,12.)+.27*pow(sp,110.)+smoothstep(.9998,.99995,sp));
+    gl_FragColor=vec4(col,1.);
+    #include <colorspace_fragment>
+   }`
+ }))
+ sky.renderOrder=-50;sky.frustumCulled=false;scene.add(sky);scene.userData.sky=sky
+}
+async function groundMap(){
+ const blob=await binary('ground.png'),src=URL.createObjectURL(blob)
+ terrain=await new T.TextureLoader().loadAsync(src)
+ URL.revokeObjectURL(src)
+ const c=document.createElement('canvas');c.width=c.height=3600
+ const ctx=c.getContext('2d')
+ ctx.drawImage(terrain.image,0,0)
+ field=ctx.getImageData(0,0,3600,3600).data
+}
+function facades(){
+ function lettering(text,x,y,z,angle,w,h,color,vertical=false){
+  const c=document.createElement('canvas')
+  c.width=vertical?170:text==="B11"?304:text.length===1?145:text.length===2?224:1024;c.height=vertical?590:165
+  const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.font='bold '+(vertical?Math.min(135,Math.floor(547/text.length)):130)+'px Microsoft YaHei'
+  if(vertical==='rotate'){
+   ctx.translate(c.width/2,c.height/2);ctx.rotate(PI/2);ctx.font='bold 45px Arial';ctx.fillText(text,0,0,c.height-9)
+  }else if(vertical)Array.from(text).forEach((s,i)=>ctx.fillText(s,85,(i+.5)*590/text.length))
+  else ctx.fillText(text,c.width/2,c.height/2,c.width-12)
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,alphaTest:.28,transparent:true}))
+  m.rotation.order='ZXY';m.rotation.z=angle+PI/2;m.rotation.x=PI/2
+  m.position.set(x,y,z);scene.add(m)
+ }
+ const stopA=4.36526
+ for(const u of [-3.54,3.54]){
+  const x=-305.382+u*cos(stopA)-.645*sin(stopA),y=62.198+u*sin(stopA)+.645*cos(stopA)
+  lettering('华  工',x,y,1.657,stopA-PI/2,1.56,.507,'#215047')
+  lettering('HUA GONG',x,y,1.317,stopA-PI/2,1.019,.182,'#31574c')
+ }
+ lettering('B11',230.95,411.052,10.41,-PI/2,2.84,1.225,'#293f46')
+ lettering('A4',30.95,410.005,7.74,-PI/2,1.064,.865,'#35393d')
+ const b=183*deg
+ for(let i=0;i<3;i++)lettering('A'+(i+1),-19.81,167.54+i*88+24.3,5.98,0,1.66,1.04,'#283032')
+
+ lettering('华南理工大学“一站式”学生社区 — 知行空间',158.4,747.62,7.63,-PI/2,17.86,1.02,'#fff3df')
+ lettering('大学城中心酒店',53,789.665,31.55,PI/2,23,1.83,'#a42a1f')
+ lettering('E1',147.13,756.53,40.26,PI,2.69,1.95,'#f1f2ef')
+ lettering('C8',-522.28,376.41,6.31,PI/2,1.84,1.16,'#31393f')
+ lettering('The First Dining Hall',-344.51,229.425,6.71,-2.0136,1.36,4.83,'#242f31','rotate')
+ lettering('第一学生饭堂',-343.52,228.96,6.72,-2.0136,1.02,5.53,'#263337',true)
+ lettering('第二学生饭堂',-303.94,566.85,11.83,-2.005,.98,5.95,'#faf5e4',true)
+ lettering('遇 见 小 面',-387.45,525.4,7.65,0,6.45,1.54,'#fff4e4')
+ lettering('小',-387.17,520.77,7.66,0,1.54,1.58,'#a63740')
+ for(const [label,offset,width] of [['麦当劳',-5.55,3.1],['luckin coffee',0,4.45],['BAOYE',5.55,3.01],['CHUCHAT',11.1,4.1]]){
+  lettering(label,offset<0?-387.028:-387.36,532.7+offset,offset<0?3.226:3.0,0,width,.55,'#fff6e7')
+ }
+ lettering('校医院   Medical Center',-246.41,670.08,9.3,-2.006,16.24,1.09,'#fff1d0')
+ lettering('图书馆',65.98*cos(b),65.98*sin(b),25.95,b+PI,2.81,9,'#ffd694',true)
+ lettering('学术大讲堂',82.18,49.593,14.19,-PI/2,1.14,5.83,'#f2e6ce',true)
+ for(const [i,letter] of Array.from('音乐厅').entries()){
+  const t=(221+i*10)*deg,x=25.18*cos(t),y=17.18*sin(t),a=27*deg
+  lettering(letter,-120+x*cos(a)-y*sin(a),-6+x*sin(a)+y*cos(a),11.86,a+atan2(25*sin(t),17*cos(t)),1.24,1.35,'#f4ebda')
+ }
+}
+function addGround(){
+ for(const [id,width,z] of [['horizon',73500,-.83],['land',info.span,-.29]]){
+  const ground=new T.Mesh(new T.PlaneGeometry(width,width),new T.MeshLambertMaterial({map:textures[id]}))
+  ground.position.z=z;ground.receiveShadow=true;scene.add(ground);grounds.push(ground)
+ }
+}
+function surfaces(city){
+ const material=new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})
+ material.shadowSide=T.DoubleSide
+ material.customProgramCacheKey=()=>city?'regional-v2':'campus-v6'
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uBase={value:terrain}
+  shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=position;vWall=kind;')
+  const extra=city?`
+   if(abs(normalWorld.z)<.3){
+    float u=(vSite.x*.94+vSite.y*.79)/3.51;
+    float b=fract(vSite.z/3.42);
+    float k=step(.24,b)*step(b,.86)*step(.23,fract(u));
+    float distFade=1.-smoothstep(700.,2100.,length(vViewPosition));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.25,.29),k*.72*distFade);
+    diffuseColor.rgb*=.81+.19*smoothstep(.2,6.,vSite.z);
+   }`:`
+   vec2 gridUV=(vSite.xy-vec2(0.,135.))/1800.+.5;
+   if(vSite.z<2.4&&min(gridUV.x,gridUV.y)>0.&&max(gridUV.x,gridUV.y)<1.)
+    diffuseColor.rgb*=mix(texture2D(uBase,gridUV).b,1.,smoothstep(.2,2.4,vSite.z));
+   float rangeM=length(vViewPosition);
+   vec2 tang=normalize(vec2(-normalWorld.y,normalWorld.x)+vec2(.0001,.0002));
+   float along=dot(tang,vSite.xy);
+   if(rangeM<88.&&vSite.z>.18&&abs(normalWorld.z)<.28){
+    float shade=clamp(.69+.33*smoothstep(.1,3.4,vSite.z),.64,1.);
+    diffuseColor.rgb*=mix(shade,1.,smoothstep(45.,88.,rangeM));
+   }
+   if(vWall>11.5){
+     diffuseColor.rgb=vec3(.92,.89,.79);
+     totalEmissiveRadiance+=vec3(.76,.69,.56);
+   }else if(vWall>10.5){
+     // Fine chain-link viewed on the plane of each fence bay, including the curved ends.
+     vec2 q=vec2(along+vSite.z,along-vSite.z)*7.8;
+     vec2 d=abs(fract(q)-.5)/max(fwidth(q),vec2(.0001));
+     if(rangeM>56.||min(d.x,d.y)>.35*(1.-smoothstep(25.,56.,rangeM)))discard;
+   }else if(vWall>9.5){
+     vec2 uv=vSite.xy;
+     float n=fract(sin(dot(floor((uv+vec2(.66,-.41)*vSite.z)*76.),vec2(12.81,74.7)))*8732.);
+     uv+=vec2(vSite.z*.86,-vSite.z*.63);
+     float bed=sin(uv.x*3.2+sin(uv.y*2.6))*cos(uv.y*4.4);
+     diffuseColor.rgb*=.97+.11*bed+.62*(n-.5)*(1.-smoothstep(7.,42.,rangeM));
+   }else if(vWall>8.5 && abs(normalWorld.z)>.75){
+     vec2 uv=vSite.xy;
+     if(uv.y<98.)uv=mat2(.853,.522,-.522,.853)*uv;
+     uv/=vec2(.82,.56);
+     vec2 ds=abs(fract(uv+.5)-.5);
+     vec2 fw=max(fwidth(uv),vec2(.0001));
+     vec2 edge=1.-smoothstep(vec2(.004),.012+fw,ds);
+     float p=fract(sin(dot(floor(uv),vec2(23.7,62.42)))*8935.);
+     float joint=max(edge.x,edge.y);
+     diffuseColor.rgb*=1.+(.116*(p-.5)-.28*joint)*(1.-smoothstep(.047,.24,max(fw.x,fw.y)));
+   }else if(vWall>7.5 && vWall<8.5){
+     vec2 q=vSite.xy;
+     float aggregate=fract(sin(dot(floor(q*103.),vec2(12.23,38.73)))*1231.);
+     float repair=sin(q.x*.49+sin(q.y*.96))*cos(q.y*.68+sin(q.x*1.81));
+     diffuseColor.rgb*=.96+.105*repair+.046*sin(q.x*7.4+q.y*3.3)+.54*(aggregate-.5)*(1.-smoothstep(4.,19.,rangeM));
+   }else if(vWall>6.5&&vWall<7.5){
+     vec2 q=vSite.xy;
+     float rough=fract(sin(dot(floor(q*47.),vec2(10.31,26.27)))*495.);
+     float grain=sin(q.x*2.1+sin(q.y*1.3))*sin(q.y*3.95+sin(q.x*.61));
+     diffuseColor.rgb*=1.+.07*grain+.057*sin(q.x*.35+q.y*.12)+.44*(rough-.5)*(1.-smoothstep(12.,86.,length(vViewPosition)));
+    }else if(vWall>5.5&&vWall<6.5&&abs(normalWorld.z)<.5){
+     vec2 tiles=vec2(along,vSite.z)*vec2(4.12,12.4);
+     vec2 fw=max(fwidth(tiles),vec2(.001));
+     tiles.x+=.5*mod(floor(tiles.y),2.);
+     vec2 edge=abs(fract(tiles)-.5);
+     vec2 joint=smoothstep(vec2(.481,.451)-fw*.5,vec2(.481,.451)+fw*.5,edge);
+     float seam=max(joint.x,joint.y);
+     float mottling=fract(sin(dot(floor(tiles),vec2(15.37,43.15)))*371.);
+     float speck=fract(sin(dot(floor(tiles*vec2(34.,11.)),vec2(58.11,4.43)))*9873.);
+     float macro=sin(along*.72+sin(vSite.z*.77))*.025+cos(along*2.66)*.014;
+     diffuseColor.rgb*=1.+macro+((mottling-.5)*.256-.31*seam)*(1.-smoothstep(.4,1.7,fw.y))+.19*(speck-.5)*(1.-smoothstep(.04,.31,fw.y));
+     diffuseColor.rgb+=vec3(.046,.04,.035)*joint.y*(1.-smoothstep(.19,.62,fw.y));
+    }else if(vWall>4.5&&vWall<5.5){
+     vec2 meshUV=vec2((vSite.x-vSite.y*.17)*11.5,vSite.z*5.);
+     vec2 d=abs(fract(meshUV+.5)-.5)/max(fwidth(meshUV),vec2(.001));
+     if(min(d.x,d.y)>.48||length(vViewPosition)>23.)discard;
+    }else if(vWall>3.5&&vWall<4.5){
+     vec3 q=vSite*vec3(1.,1.,1.8);
+     float grain=fract(sin(dot(floor(q*91.),vec3(3.71,9.17,1.58)))*9137.);
+     float veins=sin(3.6*q.x+6.1*q.z+1.5*sin(q.z+7.*q.y)+1.75*sin(q.x*3.2+q.z));
+     diffuseColor.rgb*=.98+.085*veins+.04*sin(q.y*27.+sin(q.z*12.))+.52*(grain-.5)*(1.-smoothstep(8.,45.,length(vViewPosition)));
+     diffuseColor.rgb*=.66+.34*smoothstep(.75,1.6,vSite.z);
+    }else if(vWall>2.5&&vWall<3.5){
+    float f=sin(vSite.x*1.9-vSite.y*4.1+sin(vSite.x*.82+vSite.y*1.56)*2.4);
+    float g=sin(vSite.x*4.7+vSite.y*4.9+sin(vSite.y)*1.7);
+    diffuseColor.rgb*=.98+(.07*f+.042*g)*(1.-smoothstep(80.,440.,length(vViewPosition)));
+    diffuseColor.rgb+=vec3(.02,.068,.093)*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+   }else if(vWall>1.5&&vWall<2.5){
+    vec3 refl=reflect(-normalize(vViewPosition),normal);
+    float skyH=(vec4(refl,0.)*viewMatrix).z;
+    float panel=fract(sin(dot(floor(vec2((vSite.x+vSite.y)*.3,vSite.z*.264)),vec2(14.93,33.71)))*9721.);
+    vec3 ray=(vec4(refl,0.)*viewMatrix).xyz;
+    float u=dot(ray.xy,tang)*28.+along*.31;
+    float ridge=.073+.062*sin(u*.72)+.035*cos(u*1.37)+.019*sin(u*3.4)-.012*vSite.z;
+    float horizon=smoothstep(ridge-.035,ridge+.035,skyH);
+    float edge=abs(fract(along*.81)-.5);
+    float wallShade=1.-smoothstep(.38,.49,edge);
+    diffuseColor.rgb*=.89+.11*wallShade;
+    float blinds=1.-smoothstep(.017,.055,abs(fract(vSite.z*8.)-.5));
+    diffuseColor.rgb*=.68+.53*panel+.21*blinds*step(.73,panel)*(1.-smoothstep(13.,46.,rangeM));
+    vec3 reflected=mix(vec3(.012,.033,.018),vec3(.178,.256,.303),horizon)*(.55+.43*panel);
+    totalEmissiveRadiance+=reflected*mix(.48,1.,smoothstep(-.09,.31,skyH));
+    diffuseColor.rgb*=.68;
+    diffuseColor.rgb+=vec3(.075,.11,.128)*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+   }else if(vWall>.5){
+    float noise=fract(sin(dot(floor(vSite*24.),vec3(3.13,7.33,13.1)))*7913.);
+    diffuseColor.rgb*=1.+.15*(noise-.5)*(1.-smoothstep(32.,230.,length(vViewPosition)));
+    if(abs(normalWorld.z)<.45)diffuseColor.rgb*=.77+.23*smoothstep(.1,3.7,vSite.z);
+    if(rangeM<33.&&vSite.y>759.&&vSite.x>149.&&vSite.x<406.&&vSite.y<826.&&diffuseColor.g>.42){
+     float level=vSite.z/3.7;
+     float spill=pow(fract(level+.08),2.)*(.51+.49*cos(along*1.82));
+     totalEmissiveRadiance+=vec3(.14,.128,.107)*spill*(1.-smoothstep(14.,33.,rangeM));
+    }
+   }`
+  shader.fragmentShader='uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
+ }
+ return material
+}
+let spring=true
+const flowerState={value:1}
+// A cutout cluster of bent twigs and elliptical leaves. Branch vertices use the opaque centre texel.
+function leafMaterial(){
+ const c=document.createElement('canvas');c.width=c.height=256
+ const p=c.getContext('2d')
+ let seed=653
+ const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ const gray=t=>'rgb('+[t,t,t].join(',')+')'
+ function twig(x,y,angle,len,level){
+  const X=x+Math.cos(angle)*len,Y=y+Math.sin(angle)*len
+  p.strokeStyle=gray(150);p.lineWidth=.79+level*.76;p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.stroke()
+  if(level>0){
+   for(let i=0;i<6;i++){
+    const t=.29+i*.137
+    twig(x+(X-x)*t,y+(Y-y)*t,angle+(i%2?1:-1)*(.47+random()*.82),len*(.28+random()*.23),level-1)
+   }
+  }else{
+   for(let j=0;j<8;j++){
+    p.save()
+    const t=j/8
+    p.translate(x+(X-x)*t,y+(Y-y)*t)
+    p.rotate(angle+(j%2?-1:1)*(.5+random()*.71))
+    const w=6+random()*7,h=2.2+random()*3.6
+    p.beginPath();p.moveTo(0,0);p.quadraticCurveTo(.45*w,-h,w,0);p.quadraticCurveTo(.62*w,h,0,0)
+    p.fillStyle=gray(Math.round(142+random()*112));p.fill()
+    p.restore()
+   }
+  }
+ }
+ for(let k=0;k<5;k++)twig(128,137,k*2.4,62+random()*27,2)
+ p.fillStyle='#fff';p.fillRect(124,124,8,8)
+ const map=new T.CanvasTexture(c);map.anisotropy=4
+ const leaf=new T.MeshLambertMaterial({map,alphaTest:.37,vertexColors:true,side:T.DoubleSide})
+ leaf.onBeforeCompile=s=>{
+  s.uniforms.flowers=flowerState
+  s.vertexShader='varying vec3 vBranch; varying float vBlade;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBranch=position;vBlade=kind;')
+  s.fragmentShader='varying vec3 vBranch; varying float vBlade;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float detailFade=1.-smoothstep(8.,35.,length(vViewPosition));
+   if(vBlade<.5){
+    float angle=atan(vBranch.y,vBranch.x+.00001);
+    float ridge=sin(angle*17.+sin(angle*3.1+vBranch.z*27.)+vBranch.z*9.);
+    float fleck=fract(sin(dot(floor(vBranch*vec3(363.,384.,326.)),vec3(5.2,3.74,8.67)))*1239.);
+    diffuseColor.rgb*=.98+(.21*ridge+.42*(fleck-.5)+.08*sin(37.*angle+vBranch.z*28.))*detailFade;
+    diffuseColor.rgb*=.64+.36*smoothstep(0.,.16,vBranch.z);
+   }else{
+    float f=clamp(vBranch.z*.5,.28,1.);
+    diffuseColor.rgb*=mix(.68,1.47,f);
+    diffuseColor.rgb+=vec3(.013,.023,.002)*smoothstep(.9,1.8,vBranch.z);
+   }`)
+  s.vertexShader='attribute float kind;uniform float flowers;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfloat treeTone=fract(sin(dot(instanceMatrix[3].xy,vec2(31.12,13.47)))*719.); if(kind>.5)vColor.rgb*=mix(vec3(.84,.91,.82),vec3(1.18,1.08,.92),treeTone);if(kind>1.5)vColor.rgb=mix(vec3(.086,.236,.052),vColor.rgb,flowers);')
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(abs(vMapUv.x-.5)+abs(vMapUv.y-.5)>.001)normal=normalize(normal*.68+mat3(viewMatrix)*vec3(0.,0.,.91));')
+ }
+ return leaf
+}
+
+async function loadMesh(file,city){
+ const blob=await binary(file)
+ const buf=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ let off=4+new DataView(buf).getUint32(0,true)
+ const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,off-4)))
+ const pal=meta.colors.map(c=>new T.Color('#'+c).toArray().map(n=>Math.round(255*n)))
+ const types=meta.colors.map(c=>c==='fff1ce'?12:c==='304844'?11:['79654d','746348','88755b','527635','557a31','456334','577a31','537634','627e34','698937'].includes(c)?10:
+  ['bba999','a25f48','b4b6ad','bc9079','cdc6b5','d3c6af','c6c1b3','c5c3b9','c9c7c2','b3b2af','bdbcb7','a2a4a1','ceccc4','b9b9b4','d8d3c5','c4c0af','c7bda7','ccc8be','ddd7c9','8d9592','a2a49b','c7c2b7','c3beb3'].includes(c)?9:
+  ['565d61','646e73','737b7d','858881'].includes(c)?8:['7ca760','7ea65a','699455','668743','597935','516633','67813a','668743'].includes(c)?7:['a18278','b98e81','b28e80','9d7e75','b46949','b46a4b','b46b4a','b66847','a98277','a17b70','aa8475','b66847','bb704b','b56140','c27851','b8623d','cc7750','b76b4e','b86a44','a77b65','ad553c','b56b45','b56641','aa5339','b15735','be6744','b7603c','b97050','a76040','ae5337','b96341'].includes(c)?6:c==='7194ad'?5:c==='c6b59e'?4:c==='318697'||c==='49b5d2'?3:['3e5769','395261','304957','344550','435764','365461','384d53','30464b','345969','3a5863','233d49','294659','274651','314c52','355562','37636a','2c6872','38565e'].includes(c)?2:1)
+ const material=surfaces(city),leaves=city?null:leafMaterial()
+ const dummy=new T.Object3D(),detail=new Map()
+ for(const [name,n,f] of meta.mesh){
+  const v=new Float32Array(buf,off,n*3),faces=new Uint32Array(buf,off+12*n,f*4)
+  off+=n*12+16*f
+  const g=new T.BufferGeometry()
+  let posAttr,colors,kind
+  if(city){
+   posAttr=new Float32Array(f*9);colors=new Uint8Array(f*9);kind=new Uint8Array(f*3)
+   for(let i=0;i<f;i++)for(let j=0;j<3;j++){
+    const d=faces[4*i+j]*3,k=9*i+3*j
+    posAttr.set(v.subarray(d,d+3),k);colors.set(pal[faces[4*i+3]],k)
+   }
+  }else{
+   const index=new Uint32Array(f*3)
+   colors=new Uint8Array(n*3);kind=new Uint8Array(n);posAttr=v.slice()
+   for(let i=f-1;i>=0;i--){
+    const c=faces[4*i+3],rgb=pal[c]
+    for(let j=0;j<3;j++){
+     const k=index[3*i+j]=faces[4*i+j];colors[3*k]=rgb[0];colors[3*k+1]=rgb[1];colors[3*k+2]=rgb[2]
+     kind[k]=types[c]
+    }
+   }
+   g.setIndex(new T.BufferAttribute(index,1))
+  }
+  g.setAttribute('position',new T.BufferAttribute(posAttr,3));g.setAttribute('color',new T.BufferAttribute(colors,3,true))
+  if(meta.sprays?.[name]){
+   const uv=new Float32Array(n*2).fill(.5)
+   kind.fill(0)
+   for(const code of meta.sprays[name]){
+    const start=code>>1
+    uv.set([0,0,1,0,1,1,0,1],start*2)
+    kind.fill(1+(code&1),start,start+4)
+   }
+   g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  }
+  g.setAttribute('kind',new T.BufferAttribute(kind,1));g.computeVertexNormals();g.computeBoundingSphere()
+  if(name.startsWith('detail/')){detail.set(name.split('/')[1],g);continue}
+  const rows=meta.instances[name]
+  function put(obj){
+   obj.name=name;obj.castShadow=!name.startsWith('net/');obj.receiveShadow=true;scene.add(obj)
+   if(city||name.startsWith('block/'))stands.push(obj)
+   if(name.startsWith('fine/'))closeups.push(obj)
+  }
+  if(!rows)put(new T.Mesh(g,material))
+  else{
+   // Spatially batch the crowns, so a street-level camera draws only the visible blocks.
+   const high=new T.InstancedMesh(detail.get(name.split('/')[1]),leaves,rows.length)
+   high.frustumCulled=false;high.count=0;put(high)
+   const groups=new Map()
+   for(const [x,y,z,a,s,h] of rows){
+    const key=Math.floor(x/160)+'/'+Math.floor(y/160)
+    if(!groups.has(key))groups.set(key,[])
+    dummy.position.set(x,y,z);dummy.rotation.z=a;dummy.scale.set(s,s,h);dummy.updateMatrix()
+    groups.get(key).push(dummy.matrix.clone())
+   }
+   for(const ms of groups.values()){
+    const o=new T.InstancedMesh(g,leaves,ms.length);ms.forEach((m,i)=>o.setMatrixAt(i,m))
+    o.computeBoundingSphere();put(o);foliage.push({o,high,ms})
+   }
+  }
+ }
+ if(!city)makePlaces(meta.tags)
+ $('progress').value++
+}
+function makePlaces(tags){
+ const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z),kind,rank,alias})
+ const prominent=['图书馆','教学主楼','A4 教学主楼','体育馆','南门','中心广场','韵湖','南区田径场','学术大讲堂','生活区田径场','第一饭堂']
+ for(const [name,[x,y,h]] of Object.entries(tags)){
+  const code=name.split(' ')[0]
+  const extra=info.campus.find(a=>a[0].match(/^[ABCD]\d+/)?.[0]===code)?.[0]||''
+  const important=prominent.includes(name)
+  add(name,x,y,h+2.3,name.endsWith('湖')?'water':important?'major':'poi',important?2:3,extra+(name==='图书馆'?' T3 library':name==='南门'?' 正门 gate 校名石 校训石 南门广场':name==='南天桥'?' 南区天桥 南区人行天桥 南桥 一饭天桥':name==='北天桥'?' 北区天桥 北区人行天桥 北桥 二饭天桥':name==='第一饭堂'?' 一饭 第一食堂':name==='第二饭堂'?' 二饭 第二食堂':name.startsWith('E')?' E区 研究生公寓 知行空间':name==='中心广场'?' 文雍广场':name==='医保中心'?' 校医院 门诊部':name==='B12'?' 基础实验楼 实验楼':name==='生活区商铺'?' 二饭对面':name==='C10 林荫路'?' C17 校道 林荫大道':name==='学术大讲堂'?' T1 礼堂':''))
+ }
+ add('华南理工大学 · 大学城校区',-30,104,55,'major',0,'华工 SCUT')
+ add('广州大学城',-1550,690,25,'district',0,'小谷围')
+ const seen=new Set()
+ for(const [n,x,y,c,type] of info.places){
+  const name=c==='railway'&&!n.endsWith('站')?n+'站':n
+  if(!name||name.length>29||/^[0-9]/.test(name))continue
+  const id=name+Math.round(x/190)+','+Math.round(y/190)
+  if(seen.has(id))continue
+  seen.add(id)
+  add(name,x,y,5,c==='railway'?'metro':type==='road'?'road':type==='place'?'district':'poi',c==='railway'?1:type==='road'?5:type==='place'?4:6,c==='bus'?'公交站':c==='railway'?'地铁站':'')
+ }
+ places.sort((a,b)=>a.rank-b.rank)
+}
+
+// A moving eye with no orbit radius, target or fixed roll.
+function orient(){
+ forward.set(sin(yaw)*cos(pitch),cos(yaw)*cos(pitch),sin(pitch))
+ right.set(cos(yaw),-sin(yaw),0).applyAxisAngle(forward,roll)
+ vertical.crossVectors(right,forward)
+ mat.makeBasis(right,vertical,forward.clone().negate())
+ cam.quaternion.setFromRotationMatrix(mat)
+ cam.updateMatrixWorld(true)
+}
+function groundIndex(x,y){
+ const i=Math.round(1800+2*x),j=Math.round(2070-2*y)
+ return i>=0&&j>=0&&i<3600&&j<3600?(j*3600+i)*4:-1
+}
+function groundZ(x,y){
+ const i=groundIndex(x,y)
+ if(i<0)return 0
+ const z=field[i]*.05
+ // Walk on the deck when approaching from above or a ramp. Leave the street below open.
+ if(field[i+1]===24 && (!walking||pos.z<z+.32))return 0
+ return z
+}
+function freeSpace(x,y){
+ const i=groundIndex(x,y)
+ return i<0||field[i+1]===0||field[i+1]===24
+}
+function landNear(point){
+ const x=point.x,y=point.y
+ for(let d=0;d<126;d+=2.5){
+  for(const a of [0,.42,-.42,1.12,-1.12,1.8,-1.8,PI]){
+   const q=x-sin(yaw+a)*d,w=y-cos(yaw+a)*d
+   if(freeSpace(q,w)){pos.x=q;pos.y=w;return}
+  }
+ }
+ pos.x=x;pos.y=y
+}
+function eyeFloor(){
+ const h=groundZ(pos.x,pos.y)
+ if(walking)pos.z=h+1.72
+ else pos.z=max(pos.z,h+.48)
+}
+function flyMode(on){
+ walking=on
+ $('#mode').textContent=on?'贴地步行':'自由飞行'
+ $('#walk').setAttribute('aria-pressed',on)
+}
+const calcSpeed=()=>walking?3.45:clamp(2.55+max(pos.z,2)*.57,3.6,7200)
+function interrupt(){
+ focusFlight=null
+ invalidate()
+}
+function moveAlong(d){
+ interrupt()
+ if(walking)pos.addScaledVector(V(sin(yaw),cos(yaw),0),d)
+ else pos.addScaledVector(forward,d)
+ eyeFloor()
+}
+function go(eye,y,p,animate=true){
+ held.clear();flyMode(false)
+ if(!animate){pos.copy(eye);yaw=y;pitch=p;roll=0;orient();invalidate();return}
+ const shortest=q=>atan2(sin(q),cos(q))
+ focusFlight={from:pos.clone(),to:eye,start:performance.now(),duration:clamp(540+pos.distanceTo(eye)*.13,550,1280),a:yaw,d:shortest(y-yaw),p:pitch,e:shortest(p-pitch),z:roll,f:shortest(-roll)}
+ invalidate()
+}
+function target(at,d,a,b){
+ const v=V(sin(a)*cos(b),cos(a)*cos(b),sin(b))
+ go(at.clone().addScaledVector(v,-d),a,b)
+}
+function home(animate=true){
+ selected=null
+ $('input').value=''
+ go(V(333,-353,284),-.695,-.456,animate)
+}
+function overview(){
+ selected=null
+ go(V(-1450,485,5440),0,-PI/2)
+}
+function walk(){
+ interrupt()
+ if(walking){flyMode(false);message('已切换到自由飞行');return}
+ const ground=groundZ(pos.x,pos.y)
+ let gaze=.018
+ if(hypot(pos.x-320.3,pos.y+196.49)<2.5 && selected?.name==='南门'){
+  pos.set(311.5,-191.1,2.2);yaw=-1.022;gaze=.035
+ }else if(pos.z>ground+18){
+  const hit=intersect(.5,.5)
+  const focus=hit&&hit.distanceTo(pos)<pos.z*3?hit:pos.clone()
+  if(hypot(focus.x+292,focus.y-150)<45){
+   pos.set(-299.96,153.62,8);yaw=2.064;gaze=-.042
+  }else if(hypot(focus.x+230,focus.y-527)<42){
+   pos.set(-229.54,527.18,8);yaw=-1.225;gaze=-.036
+  }else if((!selected&&pos.distanceTo(V(333,-353,284))<3)||hypot(focus.x+70,focus.y-39)<48){
+   pos.set(32,-24,4);yaw=-1.017;gaze=.112
+  }else if(hypot(focus.x-305,focus.y+187)<45){
+   pos.set(312.8,-191.95,3);yaw=-1.022;gaze=.062
+  }else if(focus.x<85&&focus.x>5&&focus.y>115&&focus.y<375){
+   pos.x=1;pos.y=clamp(focus.y,135,342);yaw=0
+  }else{
+   landNear(focus)
+   if(hypot(pos.x-focus.x,pos.y-focus.y)>4)yaw=atan2(focus.x-pos.x,focus.y-pos.y)
+  }
+ }else if(!freeSpace(pos.x,pos.y))landNear(pos.clone())
+ flyMode(true);pitch=gaze;roll=0;eyeFloor();message('步行模式 · 按 G 返回飞行')
+}
+function intersect(u,v){
+ const ray=new T.Raycaster()
+ ray.setFromCamera({x:u*2-1,y:1-v*2},cam)
+ return ray.ray.intersectPlane(plane,V())
+}
+function input(dt,now){
+ let active=false
+ if(focusFlight){
+  const f=focusFlight,t=clamp((now-f.start)/f.duration,0,1),q=t*t*(3-2*t)
+  pos.lerpVectors(f.from,f.to,q)
+  pos.z+=Math.min(360,f.from.distanceTo(f.to)*.115)*sin(q*PI)
+  yaw=f.a+q*f.d;pitch=f.p+q*f.e;roll=f.z+q*f.f
+  if(t>=1)focusFlight=null
+  active=true
+ }
+ const axis=(a,b)=>Number(held.has(a))-Number(held.has(b))
+ if(held.size||stick[0]||stick[1]){
+  const turn=1.24*dt
+  yaw+=turn*axis('ArrowRight','ArrowLeft');pitch+=turn*axis('ArrowUp','ArrowDown')
+  roll+=turn*axis('KeyC','KeyZ')
+  orient()
+  const boost=held.has('ShiftLeft')||held.has('ShiftRight')?4:held.has('KeyV') ? .165 : 1
+  const amount=calcSpeed()*dt*boost
+  const delta=V()
+  const f=walking?V(sin(yaw),cos(yaw),0):forward
+  const h=walking?V(cos(yaw),-sin(yaw),0):right
+  delta.addScaledVector(f,axis('KeyW','KeyS')-stick[1])
+  delta.addScaledVector(h,axis('KeyD','KeyA')+stick[0])
+  const lift=axis('KeyE','KeyQ')+axis('Space','KeyX')
+  if(lift&&walking)flyMode(false)
+  delta.z+=lift
+  if(delta.lengthSq()>1)delta.normalize()
+  pos.addScaledVector(delta,amount)
+  active=true
+ }
+ eyeFloor()
+ return active
+}
+function getShadow(){
+ const k=clamp(pos.z*.63,48,970)
+ const here=intersect(.5,.5)
+ const pt=here&&here.distanceTo(pos)<pos.z*3.1?here:pos.clone().addScaledVector(forward,38)
+ pt.z=0
+ const prev=scene.userData.last
+ if(!prev||pt.distanceTo(prev.center)>prev.k*.36||k/prev.k>1.55||k/prev.k<.62){
+  scene.userData.last={center:pt,k}
+  sun.position.copy(pt).add(V(1500,-1160,1560));sun.target.position.copy(pt)
+  const d=k*1.62
+  const c=sun.shadow.camera;Object.assign(c,{left:-d,right:d,top:d,bottom:-d,near:450,far:4900});c.updateProjectionMatrix()
+  renderer.shadowMap.needsUpdate=true
+ }
+}
+// Metric contact shading for recesses and joins. Consume the resolved camera
+// depth, so the neighbourhood stays local even across long sightlines.
+let contact
+function streetPass(){
+ const w=canvas.width,h=canvas.height
+ if(!contact){
+  const rt=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h),samples:min(4,renderer.capabilities.maxSamples)})
+  const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const uniforms={colorTex:{value:rt.texture},depthTex:{value:rt.depthTexture},metric:{value:new T.Vector4()},amount:{value:0}}
+  const mat=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
+   vertexShader:`varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+   fragmentShader:`
+    varying vec2 uv0;
+    uniform sampler2D colorTex,depthTex;
+    uniform vec4 metric;
+    uniform float amount;
+    float eyeZ(vec2 p){
+     float d=texture2D(depthTex,p).x;
+     return metric.z/max(1.-d*metric.w,.000001);
+    }
+    void main(){
+     vec3 base=texture2D(colorTex,uv0).rgb;
+     float z=eyeZ(uv0);
+     vec2 pixel=1./metric.xy;
+     float scale=1.10862*z/metric.y;
+     float occlusion=0.;
+     vec2 slope=vec2(dFdx(z),dFdy(z));
+     if(z<75.){
+      float rot=6.28318*fract(dot(mod(gl_FragCoord.xy,4.),vec2(.25,.5625)));
+      vec2 dir=vec2(cos(rot),sin(rot));
+      float radius=clamp(.91/scale,3.,42.);
+      for(int i=0;i<12;i++){
+       float f=(float(i)+1.)/12.;
+       vec2 off=round(dir*(1.+radius*f*f));
+       float dz=z-eyeZ(uv0+off*pixel);
+       float r=length(off)*scale;
+       float len=sqrt(r*r+dz*dz);
+       float proj=dz+clamp(dot(off,slope),-r*1.8,r*1.8);
+       occlusion+=clamp((proj-.004)/max(.003,len)-.12,0.,1.)*(1.-smoothstep(.24,1.37,len));
+       dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      }
+      float fade=(1.-smoothstep(28.,75.,z))*amount;
+      base*=1.-min(.58,.121*occlusion)*fade;
+     }
+     gl_FragColor=vec4(base,1.);
+     #include <colorspace_fragment>
+    }`})
+  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
+  contact={rt,screen,eye,uniforms}
+ }
+ const {rt,screen,eye,uniforms}=contact
+ rt.setSize(w,h)
+ uniforms.metric.value.set(w,h,cam.near,1-cam.near/cam.far)
+ uniforms.amount.value=clamp((61-pos.z)/22,0,1)
+ renderer.setRenderTarget(rt);renderer.render(scene,cam)
+ renderer.setRenderTarget(null);renderer.render(screen,eye)
+}
+function draw(){
+ orient()
+ cam.near=clamp(pos.z*.0018,.085,35);cam.far=max(22000,pos.z*2.2+18000);cam.updateProjectionMatrix()
+ scene.userData.sky.position.copy(pos);scene.userData.sky.scale.setScalar(cam.far*.87/36500)
+ scene.fog.density=1/(3200+pos.z*5.6)
+ const inCity=pos.z<4600
+ for(const {high} of foliage)high.count=0
+ for(const {o,high,ms} of foliage){
+  const d=o.boundingSphere.center.distanceTo(pos)
+  o.visible=pos.z<2000&&d<max(960,pos.z*3.8)
+  if(!o.visible)continue
+  if(d>o.boundingSphere.radius+91&&o.count===ms.length)continue
+  o.count=0
+  for(const m of ms){
+   const e=m.elements
+   const near=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2<72**2
+   const target=near?high:o
+   target.setMatrixAt(target.count++,m)
+  }
+  o.instanceMatrix.needsUpdate=true
+  high.instanceMatrix.needsUpdate=true
+ }
+ for(const obj of stands)obj.visible=inCity
+ for(const obj of closeups)obj.visible=obj.geometry.boundingSphere.distanceToPoint(pos)<82
+ getShadow()
+ if(pos.z<61&&canvas.width*canvas.height<5100000&&renderer.capabilities.maxSamples>=2)streetPass()
+ else renderer.render(scene,cam)
+ hud()
+}
+
+function loop(now){
+ const dt=clamp((now-previous)*.001,0,.12);previous=now
+ if(input(dt,now)||dirty){draw();dirty=false}
+ requestAnimationFrame(loop)
+}
+function coords(p){
+ return [(info.lat+p.y/110745).toFixed(5),(info.lon+p.x/102485).toFixed(5)]
+}
+const pins=[]
+function updateLabels(){
+ $('#labels').hidden=!mapped
+ if(!mapped)return
+ let count=0
+ const w=innerWidth,h=innerHeight,used=[],screen=V()
+ const big=pos.z>1250
+ const all=selected?[selected,...places]:places
+ for(const t of all){
+  const is=t===selected
+  if(!is){
+   if(t.rank===0&&(t.name.startsWith('广州')?pos.z<2000:!big))continue
+   if(t.rank===6&&pos.z>290||t.rank===3&&big||t.rank===5&&pos.z>3500||t.rank===2&&pos.z>2150)continue
+  }
+  const d=t.p.distanceTo(pos)
+  if(!is&&d>max(t.rank<2?1770:720,pos.z*3.75))continue
+  screen.copy(t.p).project(cam)
+  if(abs(screen.z)>=1||abs(screen.x)>1||abs(screen.y)>1)continue
+  const x=(screen.x+1)*w*.5,y=(1-screen.y)*h*.5
+  const s=10+Array.from(t.name).reduce((v,c)=>v+(c.charCodeAt(0)>255?7.4:4.3),0)
+  if(!is&&(x<s||x>w-s||y<20||y>h-43||x<360&&y<113||x>w-85&&y<480||x>w-210&&y>h-195))continue
+  if(used.some(([a,b,e])=>abs(a-x)<e+s+9&&abs(b-y)<31))continue
+  if(!is&&pos.z<32&&d>155)continue
+  used.push([x,y,s])
+  let node=pins[count]
+  if(!node){
+   node=document.createElement('button');$('#labels').append(node);pins.push(node)
+   node.onclick=()=>visit(node.place)
+  }
+  node.hidden=false;node.place=t;node.className=is?'picked':t.kind
+  if(node.textContent!==t.name)node.textContent=t.name
+  node.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)'
+  count++
+  if(count>=(w<640?9:24))break
+ }
+ for(let j=count;j<pins.length;j++)pins[j].hidden=true
+}
+function mini(){
+ const el=$('#mini canvas'),ctx=el.getContext('2d')
+ const w=el.width,h=el.height
+ miniSpan=clamp(pos.z*4.75,1250,12000)
+ const a=miniMap.width,g=miniSpan/info.span*a
+ ctx.fillStyle='#bdcfc7';ctx.fillRect(0,0,w,h)
+ ctx.drawImage(miniMap,(pos.x/info.span+.5)*a-g/2,(.5-pos.y/info.span)*a-g*h/(2*w),g,g*h/w,0,0,w,h)
+ ctx.save();ctx.translate(w/2,h/2);ctx.rotate(yaw)
+ const grad=ctx.createLinearGradient(0,0,0,-102)
+ grad.addColorStop(0,'#0b5bffcc');grad.addColorStop(1,'#3279ee00')
+ ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-69,-103);ctx.lineTo(69,-103);ctx.closePath();ctx.fill()
+ ctx.strokeStyle='#fff';ctx.fillStyle='#115fe5';ctx.lineWidth=4
+ ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(-13,12);ctx.lineTo(0,8);ctx.lineTo(13,12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+}
+function hud(){
+ const [lat,lon]=coords(pos)
+ $('#pos').textContent=lat+'° N   '+lon+'° E'
+ $('#alt').textContent=pos.z.toFixed(pos.z<30?1:0)+' m  ·  '+Math.round(asin(sin(pitch))/deg)+'°'
+ $('#bearing svg').style.transform='rotate('+(-yaw)+'rad)'
+ const a=intersect(.49,.5),b=intersect(.51,.5)
+ $('#scale').hidden=!(a&&b&&a.distanceTo(pos)<14000)
+ if(a&&b){
+  const m=a.distanceTo(b)/(innerWidth*.02)
+  const unit=10**Math.floor(Math.log10(m*109)),k=[5,2,1].find(k=>k*unit<=m*109)||1
+  const dist=unit*k
+  $('#scale span').textContent=dist>=1000?dist/1000+' km':Number(dist.toPrecision(3))+' m'
+  $('#scale i').style.width=dist/m+'px'
+ }
+ updateLabels();mini()
+}
+function visit(t){
+ selected=t;$('#results').hidden=true;$('input').value=t.name;$('input').blur()
+ if(t.name==='广州大学城'){overview();return}
+ if(t.name==='南门'){go(V(320.3,-196.49,5.49),-1.022,-.143);return}
+ if(t.name==='南天桥'){go(V(-264,219,45),-2.698,-.454);return}
+ if(t.name==='北天桥'){go(V(-258,453,48),.367,-.486);return}
+ if(t.name==='博学广场'){go(V(1,355,11),3.1225,-.057);return}
+ if(t.name==='医保中心'){go(V(-256,650,3),.464,.12);return}
+ if(t.name==='C8 宿舍'){go(V(-526,385,2.04),3.14159,.238);return}
+ if(t.name==='C10 宿舍'){go(V(-459,527,15),-1.571,.026);return}
+ if(t.name==='交流中心 · 大学城中心酒店'){go(V(94,826,2.13),-2.1996,.254);return}
+ if(t.name==='第一饭堂'){go(V(-364,193,6.3),.45334,-.02051);return}
+ if(t.name==='C10 林荫路'){go(V(-514,557.92,1.93),1.571,.025);return}
+ if(t.name==='仁厚里美育基地'){go(V(260,492,36),.5,-.447);return}
+ if(t.name==='B13 医学院楼'){go(V(90,-256,57),-2.906,-.248);return}
+ if(t.name==='B12'){go(V(182,-560,83),-.628,-.517);return}
+ const d=t.rank===0?965:t.kind==='road'||t.kind==='district'?490:t.rank===6?170:240
+ target(V(t.p.x,t.p.y,t.p.z*.55),d,t.rank===0?-.38:-.57,t.rank===0?-1.11:-.68)
+}
+const pinSVG='<svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10A8 8 0 0 1 20 10Z"/><circle cx="12" cy="10" r="2.5"/></svg>'
+function search(){
+ const query=$('input').value.toLowerCase().replace(/\s/g,'')
+ const res=$('#results');res.replaceChildren();res.hidden=false
+ const digits=query.match(/^(-?\d+\.\d+)[,，](-?\d+\.\d+)$/)
+ let hits
+ if(digits){
+  let [a,b]=digits.slice(1).map(Number);if(a>90)[a,b]=[b,a]
+  const p=V((b-info.lon)*102485,(a-info.lat)*110745,0)
+  hits=max(abs(p.x),abs(p.y))<6600?[{name:'坐标位置',kind:'poi',rank:2,p}]:[]
+ }else if(query){
+  const score=t=>{const s=t.name.toLowerCase().replace(/\s/g,'');return s===query?0:s.startsWith(query)?1:s.includes(query)?2:3}
+  hits=places.filter(t=>(t.name+t.alias).toLowerCase().replace(/\s/g,'').includes(query)).sort((a,b)=>score(a)-score(b)||a.rank-b.rank||a.p.distanceTo(pos)-b.p.distanceTo(pos))
+ }else hits=['华南理工大学 · 大学城校区','南门','C10 林荫路','仁厚里美育基地','B13 医学院楼','南天桥','北天桥','韵湖','广州大学城'].map(n=>places.find(t=>t.name===n)).filter(Boolean)
+ for(const t of hits.slice(0,15)){
+  const btn=document.createElement('button');btn.type='button';btn.innerHTML=pinSVG
+  btn.append(document.createTextNode(t.name))
+  const small=document.createElement('small'),d=hypot(t.p.x-pos.x,t.p.y-pos.y)
+  small.textContent=d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
+  btn.append(small);btn.onclick=()=>visit(t);res.append(btn)
+ }
+ if(!hits.length)res.innerHTML='<div>没有找到匹配地点，试试楼号或站名。</div>'
+}
+
+function controls(){
+ const input=$('input'),res=$('#results')
+ const clear=()=>{held.clear();stick=[0,0];pointers.clear();$('#stick i').style.transform=''}
+ addEventListener('blur',clear)
+ document.addEventListener('visibilitychange',clear)
+ input.onfocus=()=>{clear();input.select();search()}
+ input.oninput=search
+ $('form').onsubmit=e=>{e.preventDefault();if(res.hidden)search();else res.querySelector('button')?.click()}
+ document.addEventListener('pointerdown',e=>{if(!$('#search').contains(e.target)){res.hidden=true;input.blur()}},true)
+ $('#mini').onclick=e=>{
+  const b=$('#mini').getBoundingClientRect()
+  const x=pos.x+((e.clientX-b.left)/b.width-.5)*miniSpan,y=pos.y-((e.clientY-b.top)-b.height/2)/b.width*miniSpan
+  selected=null;target(V(x,y,0),max(180,min(3800,pos.z*1.16)),yaw,-1.04)
+ }
+ function lock(){
+  if(document.pointerLockElement===canvas){document.exitPointerLock();return}
+  canvas.requestPointerLock?.()?.catch(()=>message('浏览器未启用鼠标锁定，可按住左键转向'))
+ }
+ function level(){interrupt();roll=0;pitch=0}
+ function toggle(){ $('#guide').hidden=!$('#guide').hidden }
+ function escape(){
+  $('#guide').hidden=true;res.hidden=true;input.blur();document.body.classList.remove('clean');interrupt();clear()
+ }
+ $('#walk').onclick=walk;$('#home').onclick=$('#logo').onclick=()=>home()
+ $('#bearing').onclick=()=>{interrupt();yaw=0;roll=0}
+ $('#region').onclick=overview;$('#lock').onclick=lock
+ $('#help').onclick=$('#more').onclick=$('#close').onclick=toggle
+ $('#season').onclick=e=>{
+  spring=!spring;flowerState.value=spring?1:0;e.currentTarget.setAttribute('aria-pressed',spring)
+  invalidate();message(spring?'春季花木 · 按校方赏花指南分区':'常绿景观 · 隐藏春季花色')
+ }
+ $('#marks').onclick=e=>{mapped=!mapped;e.currentTarget.setAttribute('aria-pressed',mapped);invalidate()}
+ $('#plus').onclick=()=>moveAlong(calcSpeed()*.54)
+ $('#minus').onclick=()=>moveAlong(-calcSpeed()*.54)
+ function look(x,y,ratio){
+  interrupt();yaw+=ratio*x;pitch-=ratio*y
+ }
+ document.addEventListener('pointerlockchange',()=>{
+  const locked=document.pointerLockElement===canvas
+  $('#lock').setAttribute('aria-pressed',locked);$('#dot').hidden=!locked;clear()
+  if(locked)message('鼠标已锁定 · Esc 释放')
+ })
+ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)look(e.movementX,e.movementY,.0023)})
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.onpointerdown=e=>{
+  interrupt()
+  if(document.pointerLockElement===canvas)return
+  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
+ }
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
+ canvas.onpointermove=e=>{
+  if(!pointers.has(e.pointerId)||document.pointerLockElement===canvas)return
+  const p=pointers.get(e.pointerId)
+  pointers.set(e.pointerId,e)
+  const dx=e.clientX-p.clientX,dy=e.clientY-p.clientY
+  if(pointers.size>1){
+   const other=[...pointers.values()].find(t=>t.pointerId!==e.pointerId)
+   const size=t=>max(2,hypot(t.clientX-other.clientX,t.clientY-other.clientY))
+   moveAlong(clamp(Math.log(size(e)/size(p)),-.18,.18)*calcSpeed()*2.05)
+   return
+  }
+  if(e.buttons===2||e.buttons===4||e.shiftKey){
+   interrupt()
+   const a=clamp((pos.z+5)*1.56/innerHeight,.008,100)
+   pos.x-=a*(cos(yaw)*dx-sin(yaw)*dy);pos.y+=a*(sin(yaw)*dx+cos(yaw)*dy)
+  }else look(dx,dy,e.pointerType==='touch'?.005:.0039)
+ }
+ canvas.onwheel=e=>{
+  e.preventDefault()
+  moveAlong(clamp(-e.deltaY*(e.deltaMode?.078:.0036),-.59,.59)*calcSpeed())
+ }
+ canvas.ondblclick=e=>{
+  if(document.pointerLockElement)return
+  const dest=intersect(e.clientX/innerWidth,e.clientY/innerHeight)
+  if(dest&&dest.distanceTo(pos)<12000){
+   selected=null;target(dest,max(15,pos.z*.72),yaw,-.66)
+  }
+ }
+ const navKeys='KeyW KeyS KeyA KeyD KeyQ KeyE KeyZ KeyC Space KeyX ArrowUp ArrowDown ArrowLeft ArrowRight ShiftLeft ShiftRight KeyV'.split(' ')
+ addEventListener('keydown',e=>{
+  if(e.code==='Escape'){escape();return}
+  if(e.target===input||e.altKey||e.metaKey)return
+  if(e.ctrlKey&&['KeyR','KeyW','KeyS','KeyF','KeyC'].includes(e.code))return
+  if(navKeys.includes(e.code)){e.preventDefault();held.add(e.code);interrupt();return}
+  if(e.repeat)return
+  switch(e.code){
+   case 'Home':home();break
+   case 'KeyR':level();break
+   case 'KeyF':lock();break
+   case 'KeyB':$('#season').click();break
+   case 'KeyH':document.body.classList.toggle('clean');break
+   case 'KeyG':walk();break
+   case 'Slash':e.preventDefault();input.focus();break
+  }
+ })
+ addEventListener('keyup',e=>held.delete(e.code))
+ const pad=$('#stick')
+ pad.onpointerdown=e=>{interrupt();pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
+ pad.onpointermove=e=>{
+  if(!pad.hasPointerCapture(e.pointerId))return
+  const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=max(30,hypot(x,y))
+  stick=[x/d,y/d];$('#stick i').style.transform='translate('+stick[0]*30+'px,'+stick[1]*30+'px)'
+ }
+ pad.onlostpointercapture=()=>{stick=[0,0];$('#stick i').style.transform=''}
+ for(const [id,key] of [['#rise','KeyE'],['#sink','KeyQ']]){
+  const b=$(id)
+  b.onpointerdown=e=>{interrupt();b.setPointerCapture(e.pointerId);held.add(key)}
+  b.onlostpointercapture=b.onpointerup=()=>held.delete(key)
+ }
+}
+async function boot(){
+ setup()
+ info=window.PLACES||await(await fetch('places.json')).json()
+ await groundMap()
+ await Promise.all([loadTexture('land'),loadTexture('horizon'),loadMesh('region.gz',true),loadMesh('campus.gz',false)])
+ addGround();facades();controls();home(false)
+ function inspect(){
+  const v=location.hash.slice(1).split(',').map(Number)
+  if(v.length!==5||!v.every(Number.isFinite)||abs(v[0])>1500||abs(v[1])>1500||v[2]<1||v[2]>600||abs(v[3])>6.29||abs(v[4])>1.57)return
+  interrupt();selected=null;go(V(...v.slice(0,3)),v[3],v[4],false)
+ }
+ addEventListener('hashchange',inspect);inspect()
+ $('progress').value=5
+ draw()
+ $('#loading').hidden=true;dirty=false
+ requestAnimationFrame(loop)
+}
+boot().catch(e=>{console.error(e);$('#loading span').textContent='地图加载失败，请用支持 WebGL 2 的新版 Edge 或 Chrome 打开'})
