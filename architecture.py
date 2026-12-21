@@ -257,3 +257,28 @@ def dining():
             from field_details import second
 
             second(m)
+
+
+def teaching_roof(m, key, h):
+    """Rows of tilted collectors seen on the north/south aerial, February 2022."""
+    if key.startswith("A4"):
+        runs = [(-28, 415, 56, 3), (-11, 447, 26, 2)]
+    else:
+        y = 167.54 + (int(key[1]) - 1) * 88
+        runs = [(-65, y - 23.6, 34, 3), (-65, y + 15.9, 36, 3), (-87, y - 25, 11, 6)]
+    for x, y, count, rows in runs:
+        for j in range(rows):
+            v = y + j * 2.33
+            z = h + 0.49
+            m.cuboid(x + count / 2, v + 0.85, z - 0.2, count, 0.13, 0.32, ash)
+            m.cuboid(x + count / 2, v + 1.64, z - 0.2, count, 0.12, 0.58, ash)
+            for k in range(count):
+                a = x + k
+                color = "435b70" if (j + k) % 3 else "436485"
+                m.quad(
+                    (a, v, z),
+                    (a + 0.956, v, z),
+                    (a + 0.956, v + 1.8, z + 0.43),
+                    (a, v + 1.8, z + 0.43),
+                    color,
+                )

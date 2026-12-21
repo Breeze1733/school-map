@@ -44,7 +44,7 @@ for g in [L([(14, 255), (37, 255), (37, 244), (71, 244)]), L([(36, 25), (68, 46)
 
 
 # Draw the elevated walk layer directly from the same triangles as the renderer.
-def deck_triangles(tris):
+def surface_triangles(tris, deck):
     for tri in tris:
         a, b, c = tri
         u = b - a
@@ -62,7 +62,8 @@ def deck_triangles(tris):
         mask = (U >= -0.002) & (V >= -0.002) & (U + V <= 1.002)
         grid = height[J:M, I:K]
         grid[mask] = np.maximum(grid[mask], np.rint((a[2] + U * u[2] + V * v[2])[mask] * 20))
-        nav[J:M, I:K][mask] = 24
+        if deck:
+            nav[J:M, I:K][mask] = 24
 
 
 for j in range(8):
@@ -78,8 +79,8 @@ for path in ["web/region.gz", "web/campus.gz"]:
         for name, n, f in meta["mesh"]:
             pts = np.frombuffer(fin.read(n * 12), "<f4").reshape((-1, 3))
             face = np.frombuffer(fin.read(f * 16), "<u4").reshape((-1, 4))[:, :3]
-            if name.startswith("deck/"):
-                deck_triangles(pts[face])
+            if name.startswith(("deck/", "relief/")):
+                surface_triangles(pts[face], name.startswith("deck/"))
             if not name.startswith(("city/", "block/")):
                 continue
             xyz = pts[face]

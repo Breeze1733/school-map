@@ -1,0 +1,99 @@
+# 大学城校区实景核对记录
+
+校园坐标以米为单位，X 向东，Y 向北，Z 向上。文雍广场中心的平面坐标为 (0, 0)。坐标转换沿用仓库的近似 WGS84 原点。以下按资料能支持的精度建模，照片没有相机标定，不能直接量取绝对尺寸。
+
+## 依据与取舍
+
+| 范围 | 核对资料 | 本次采用的依据和仍需校准的项目 |
+| --- | --- | --- |
+| 校园范围 | [管委会校区介绍](https://www2.scut.edu.cn/scutnxq/8511/list.htm)、[2023 年研究生宿舍建设公示图](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf) | 管委会列出占地 97.63 万平方米，公示用地 976301.86 平方米。公示图注明建筑外轮廓及园林布置仅作示意，不能用此面积验证每栋楼的精度。 |
+| 路网与施工 | [校区地图](https://www2.scut.edu.cn/scutnxq/8558/list.htm)、[新生通关指南](https://www.thepaper.cn/newsDetail_forward_34022634)、[在建项目公告](https://www2.scut.edu.cn/scutnxq/2022/0111/c8564a457725/page.htm) | 甲工路与文雍路交汇处采用航拍可见的三角绿岛、转弯支路和三处过街线。路宽和切点为估计值。临时围蔽、在建楼层及交付情况可能变化。 |
+| 琴湖与韵湖 | [学校校园风光](https://www.scut.edu.cn/new/9284/list.htm)、[管委会实景](https://www2.scut.edu.cn/scutnxq/8512/list.htm)、下方教学区航拍和阶梯瀑布 | 采用底图标为实测的西岸线。校区地图中较早的直角铺地与现场曲岸不同，优先用实测线和照片。岛桥折点按导览图估计，护栏及结构高度未实测。阶梯瀑布采用静态堰面。 |
+| 仁厚里 | [美育基地建筑说明](https://www2.scut.edu.cn/scutnxq/rhlmyjd_35857/list.htm)、下方祠堂航拍 | 保留两祠五宅的七个图上轮廓，对应雅乐黄公祠、应麟黄公祠，补入八角亭、休闲空间和铺地。亭高、柱距、玻璃分格、民居立面和屋顶细节为照片估计，未建内部布局。 |
+| 山地 | 2023 年公示图的山体线、校区导览图、音乐厅草坡实拍 | 采用四组共 22 条等高线，缺少高程注记，暂取 1 米等高距，按相邻线距离插值。山顶高度为相对估计。新建筑、桥头和道路附近收坡，避免地形遮挡设施。 |
+| 教学与体育 | 2022 年教学区南北轴线航拍、游泳池实拍、[华工图书馆概况](https://www.lib.scut.edu.cn/bggk_40990/list.htm) | A1 至 A4 屋顶光伏按可见成排分布布置，数量及倾角估计。游泳池西看台取图线位置，桁架、扶梯按外观比例建模。 |
+| 生活区与建筑外观 | [宿舍图文](https://www.sohu.com/a/335445885_256930)、[研究生宿舍竣工资料](https://www.gcpo.com.cn/gcpo/c100027/202605/09e93b9448424a38bfae1d9233215344.shtml)、[B11 实验室](https://ugainian.com/news/n-8512.html) | 这些是原项目引用的补充线索。本轮未对每个宿舍单元、窗格和出入口逐一复测。 |
+
+## 岸线修改前后
+
+沿下表图线从起点开始每隔 1 米取一点，计算各点到模型最近水岸的平面距离。旧版使用提交 `173550c` 的水域，新版使用本次构建的水域。以下数字是模型对**建模所用图线**的拟合差距，不能据此推算现场精度。
+
+| 图线 | 采样点数 | 旧版平均距离 | 新版平均距离 |
+| --- | --- | --- | --- |
+| 琴湖西岸 42901 段 | 158 | 3.91 米 | 小于 0.01 米 |
+| 湖心岛外缘 | 164 | 0.98 米 | 小于 0.01 米 |
+| 月湖外缘 | 289 | 8.06 米 | 小于 0.01 米 |
+
+B1 旁池塘部分边界受道路裁切，与图线上完整闭合的水面仍有差异，最大相距约 3.79 米。该处需要现状测量确认道路与岸线的位置。
+
+## 复核方法
+
+平面数据在 `source/lines.json`。下列数字是图元编号，供回查使用。不同年份的参考资料不能合并当作同一天的测绘成果。
+
+- `terrain.py` 中的 `qin_bank` 使用 42901 号实测段及相邻堤岸图元。湖心岛采用 30566 至 30572，东侧小水面采用 30575。月湖采用 36648 至 36658 及相邻闭合段，B1 旁水体采用 30616 至 30620。断线处直连，道路范围裁切。
+- `relief.py` 中的 `HILLS` 记录四组山体图元。网格间距 2 米，步行栅格间距 0.5 米，高度量化间距 0.05 米。以上是采样分辨率，实际地形误差未知。
+- `lakeside.py` 中的折桥、亭台与 `village.py` 中的补建构件使用同一坐标系。游泳场看台采用 48347 至 48353。
+- 重新构建后运行 `python study/walkcheck.py`。检查桥面、亭台、道路与湖面是否重叠、岛岸衔接和山体步行高度。测试验证模型与栅格一致性，不代表对实景的测量误差。
+- 在网页搜索“一方亭”“湖心岛”“雅乐黄公祠”“韵湖”“游泳场”对照原图。也可在网址后添加 `#183,506,6,-0.578,-0.07` 回到一方亭机位，参数依次为 X、Y、Z、航向角和俯仰角，角度单位为弧度。
+
+要验证全校区一比一精度，仍需要同一时间、同一坐标和高程基准的竣工总平面、建筑立面、正射影像或激光点云，以及未参与拟合的独立控制点。应分别报告平面偏差和高度误差，并按采集日期复查施工区域。
+
+## 校方照片索引
+
+以下链接按管委会[校园风光](https://www2.scut.edu.cn/scutnxq/8512/list.htm)中的图片顺序排列。航拍所示三角路口旁可见一方亭，岛桥位置另外参考导览图。
+
+- [教学区](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/518c310e-0297-4a5f-be1b-ee18eff83314.png)
+- [南门广场](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/c2c87c9e-cbdc-4ff9-8628-afa2fca8931f.jpg)
+- [图书馆](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/db6900b9-5f2c-4d40-9eaa-9cc167fd645b.jpg)
+- [学术大讲堂](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/d0b19fac-6133-4a18-b66e-f385733b2abd.jpg)
+- [音乐厅](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/a7cbdcd8-a3f2-4c56-9e54-a72fe5229c79.jpg)
+- [教学楼群与韵湖](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/8eb43e75-6558-4c81-86b0-155bbab54a3b.jpg)
+- [体育馆](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/29dc3e25-b8db-476d-860c-c019adb04100.jpg)
+- [仁厚里](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/a8077aa4-2897-427f-8111-fd8311ba90cf.jpg)
+- [湖心岛](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/a6fab3e7-ac2d-4d51-852a-bca86e314a52.jpg)
+- [一方亭](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/78d38c23-addb-4876-8521-ced5886a926b.jpg)
+- [榕树](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/ed214964-7882-4507-8e4b-2743812b22db.jpg)
+
+[仁厚里建筑标注航拍原图](https://www2.scut.edu.cn/_upload/article/images/18/a2/d5a8fcd64e46861effc6cab910d3/ec7859d8-a1a3-4ade-b822-96ee2897e99f.jpg)可核对祠堂、八角亭和休闲空间的相对位置。[校区导览大图](https://www2.scut.edu.cn/_upload/article/images/93/4f/cd5b74b84b9da6321eab063d23de/9f22b701-d479-4ca9-a8d5-24644d2673a8.jpg)可核对地名和步行连接。
+
+## 其他公开图像
+
+[Wikimedia Commons 校区图集](https://commons.wikimedia.org/wiki/Category:University_Town_Campus_of_South_China_University_of_Technology)共收录下列 37 个文件，包括一张总图。各页列有拍摄者、时间和许可。以下为查阅索引，其中只选用能确定位置和朝向的图像辅助建模。
+
+- [Campus Plan of SCUT UTC (2018)](https://commons.wikimedia.org/wiki/File:Campus_Plan_of_SCUT_UTC_%282018%29.jpg)
+- [SCUT Lake at dusk](https://commons.wikimedia.org/wiki/File:SCUT_Lake_at_dusk.jpg)
+- [SCUT Lake from A4](https://commons.wikimedia.org/wiki/File:SCUT_Lake_from_A4.jpg)
+- [SCUT NERC-TRR](https://commons.wikimedia.org/wiki/File:SCUT_NERC-TRR.jpg)
+- [SCUT Road C10C17](https://commons.wikimedia.org/wiki/File:SCUT_Road_C10C17.jpg)
+- [SCUT University Town Campus Namestone](https://commons.wikimedia.org/wiki/File:SCUT_University_Town_Campus_Namestone.jpg)
+- [South China University of Technology South Campus](https://commons.wikimedia.org/wiki/File:South_China_University_of_Technology_South_Campus.jpg)
+- [华南理工大学大学城校区A1](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA1.jpg)
+- [华南理工大学大学城校区A2](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA2.jpg)
+- [华南理工大学大学城校区A3](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA3.jpg)
+- [华南理工大学大学城校区A3B10](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA3B10.jpg)
+- [华南理工大学大学城校区A4](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA4.jpg)
+- [华南理工大学大学城校区A教学楼](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAA%E6%95%99%E5%AD%A6%E6%A5%BC.jpg)
+- [华南理工大学大学城校区B10前](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAB10%E5%89%8D.jpg)
+- [华南理工大学大学城校区B12星空](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BAB12%E6%98%9F%E7%A9%BA.jpg)
+- [华南理工大学大学城校区中心广场 20220212](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E4%B8%AD%E5%BF%83%E5%B9%BF%E5%9C%BA_20220212.jpg)
+- [华南理工大学大学城校区图书馆2010Front](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%9B%BE%E4%B9%A6%E9%A6%862010Front.jpg)
+- [华南理工大学大学城校区图书馆2010Side](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%9B%BE%E4%B9%A6%E9%A6%862010Side.jpg)
+- [华南理工大学大学城校区图书馆Back](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%9B%BE%E4%B9%A6%E9%A6%86Back.jpg)
+- [华南理工大学大学城校区图书馆夜景（2014）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%9B%BE%E4%B9%A6%E9%A6%86%E5%A4%9C%E6%99%AF%EF%BC%882014%EF%BC%89.jpg)
+- [华南理工大学大学城校区学术大讲堂](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%AD%A6%E6%9C%AF%E5%A4%A7%E8%AE%B2%E5%A0%82.jpg)
+- [华南理工大学大学城校区宿舍夕阳（2018）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%AE%BF%E8%88%8D%E5%A4%95%E9%98%B3%EF%BC%882018%EF%BC%89.jpg)
+- [华南理工大学大学城校区小湖](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E5%B0%8F%E6%B9%96.jpg)
+- [华南理工大学大学城校区教学区一景（2013）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E4%B8%80%E6%99%AF%EF%BC%882013%EF%BC%89.jpg)
+- [华南理工大学大学城校区教学区全景 20220313-A](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E5%85%A8%E6%99%AF_20220313-A.jpg)
+- [华南理工大学大学城校区教学区全景 20220313-B](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E5%85%A8%E6%99%AF_20220313-B.jpg)
+- [华南理工大学大学城校区教学区南北轴线 20220212](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E5%8D%97%E5%8C%97%E8%BD%B4%E7%BA%BF_20220212.jpg)
+- [华南理工大学大学城校区教学区正门轴线 20220313](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E6%AD%A3%E9%97%A8%E8%BD%B4%E7%BA%BF_20220313.jpg)
+- [华南理工大学大学城校区教学区运动场夜景（2013）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%E8%BF%90%E5%8A%A8%E5%9C%BA%E5%A4%9C%E6%99%AF%EF%BC%882013%EF%BC%89.jpg)
+- [华南理工大学大学城校区教学区（2018）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%95%99%E5%AD%A6%E5%8C%BA%EF%BC%882018%EF%BC%89.jpg)
+- [华南理工大学大学城校区游泳池](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%B8%B8%E6%B3%B3%E6%B1%A0.jpg)
+- [华南理工大学大学城校区湖](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%B9%96.jpg)
+- [华南理工大学大学城校区湖水](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E6%B9%96%E6%B0%B4.jpg)
+- [华南理工大学大学城校区阶梯瀑布](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%A4%A7%E5%AD%A6%E5%9F%8E%E6%A0%A1%E5%8C%BA%E9%98%B6%E6%A2%AF%E7%80%91%E5%B8%83.jpg)
+- [华南理工大学学术大讲堂夜景（2018）](https://commons.wikimedia.org/wiki/File:%E5%8D%8E%E5%8D%97%E7%90%86%E5%B7%A5%E5%A4%A7%E5%AD%A6%E5%AD%A6%E6%9C%AF%E5%A4%A7%E8%AE%B2%E5%A0%82%E5%A4%9C%E6%99%AF%EF%BC%882018%EF%BC%89.jpg)
+- [大学城一角Scenery in Guangzhou, China - panoramio](https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E5%AD%A6%E5%9F%8E%E4%B8%80%E8%A7%92Scenery_in_Guangzhou%2C_China_-_panoramio.jpg)
+- [雅乐黄公祠和应麟黄公祠 20220313](https://commons.wikimedia.org/wiki/File:%E9%9B%85%E4%B9%90%E9%BB%84%E5%85%AC%E7%A5%A0%E5%92%8C%E5%BA%94%E9%BA%9F%E9%BB%84%E5%85%AC%E7%A5%A0_20220313.jpg)

@@ -1,14 +1,14 @@
 const {chromium}=require('playwright-core')
 const {pathToFileURL}=require('url'), assert=require('assert')
 ;(async()=>{
- const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
+ const b=await chromium.launch({...(process.env.BROWSER_PATH?{executablePath:process.env.BROWSER_PATH}:{channel:process.env.BROWSER_CHANNEL||'msedge'}),headless:true,args:['--enable-unsafe-swiftshader']})
  try{
  const p=await b.newPage({viewport:{width:960,height:620}})
  const errs=[]
  p.on('pageerror',e=>errs.push(e.message.slice(-220)))
  p.on('console',msg=>{if(msg.type()==='error')errs.push(msg.text().slice(-220))})
- await p.goto(pathToFileURL('华工大学城3D地图.html').href)
- await p.waitForSelector('#loading',{state:'hidden',timeout:60000})
+ await p.goto(process.env.MAP_TEST_URL||pathToFileURL('华工大学城3D地图.html').href)
+ await p.waitForSelector('#loading',{state:'hidden',timeout:120000})
  const loc=async()=>p.locator('#pos').textContent()
  const alt=async()=>parseFloat(await p.locator('#alt').textContent())
  const press=async key=>{

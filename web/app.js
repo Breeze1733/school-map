@@ -22,7 +22,8 @@ async function binary(file){
 async function loadTexture(key){
  const blob=await binary(key+'.webp'),src=URL.createObjectURL(blob)
  const texture=await new T.TextureLoader().loadAsync(src)
- URL.revokeObjectURL(src);texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace
+ texture.onUpdate=()=>{URL.revokeObjectURL(src);texture.onUpdate=null}
+ texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace
  textures[key]=texture
  if(key==='land'){
   miniMap=document.createElement('canvas');miniMap.width=miniMap.height=3072
@@ -65,13 +66,19 @@ function setup(){
  sky.renderOrder=-50;sky.frustumCulled=false;scene.add(sky);scene.userData.sky=sky
 }
 async function groundMap(){
- const blob=await binary('ground.png'),src=URL.createObjectURL(blob)
- terrain=await new T.TextureLoader().loadAsync(src)
- URL.revokeObjectURL(src)
+ const bitmap=await createImageBitmap(await binary('ground.png'))
  const c=document.createElement('canvas');c.width=c.height=3600
  const ctx=c.getContext('2d')
- ctx.drawImage(terrain.image,0,0)
+ ctx.drawImage(bitmap,0,0);bitmap.close()
  field=ctx.getImageData(0,0,3600,3600).data
+ // Upload only contact shade. A decoded blob image can be evicted between
+ // revoking its URL and the first WebGL draw of this large scene.
+ const shade=new Uint8Array(3600*3600)
+ for(let i=0;i<shade.length;i++)shade[i]=field[4*i+2]
+ terrain=new T.DataTexture(shade,3600,3600,T.RedFormat)
+ terrain.flipY=true
+ terrain.magFilter=T.LinearFilter;terrain.minFilter=T.LinearMipmapLinearFilter
+ terrain.generateMipmaps=true;terrain.needsUpdate=true
 }
 function facades(){
  function lettering(text,x,y,z,angle,w,h,color,vertical=false){
@@ -121,7 +128,9 @@ function facades(){
 }
 function addGround(){
  for(const [id,width,z] of [['horizon',73500,-.83],['land',info.span,-.29]]){
-  const ground=new T.Mesh(new T.PlaneGeometry(width,width),new T.MeshLambertMaterial({map:textures[id]}))
+  // Subdivide the regional planes so clipping a 73.5 km triangle near the
+  // camera cannot put it above a bridge or lake in the depth buffer.
+  const ground=new T.Mesh(new T.PlaneGeometry(width,width,128,128),new T.MeshLambertMaterial({map:textures[id]}))
   ground.position.z=z;ground.receiveShadow=true;scene.add(ground);grounds.push(ground)
  }
 }
@@ -143,7 +152,7 @@ function surfaces(city){
    }`:`
    vec2 gridUV=(vSite.xy-vec2(0.,135.))/1800.+.5;
    if(vSite.z<2.4&&min(gridUV.x,gridUV.y)>0.&&max(gridUV.x,gridUV.y)<1.)
-    diffuseColor.rgb*=mix(texture2D(uBase,gridUV).b,1.,smoothstep(.2,2.4,vSite.z));
+    diffuseColor.rgb*=mix(texture2D(uBase,gridUV).r,1.,smoothstep(.2,2.4,vSite.z));
    float rangeM=length(vViewPosition);
    vec2 tang=normalize(vec2(-normalWorld.y,normalWorld.x)+vec2(.0001,.0002));
    float along=dot(tang,vSite.xy);
@@ -210,6 +219,11 @@ function surfaces(city){
     }else if(vWall>2.5&&vWall<3.5){
     float f=sin(vSite.x*1.9-vSite.y*4.1+sin(vSite.x*.82+vSite.y*1.56)*2.4);
     float g=sin(vSite.x*4.7+vSite.y*4.9+sin(vSite.y)*1.7);
+    if(vSite.z<0.){
+     vec3 water=mix(vec3(.042,.112,.085),vec3(.083,.115,.051),smoothstep(382.,496.,vSite.y));
+     float grazing=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);
+     diffuseColor.rgb=mix(water,vec3(.19,.28,.33),grazing*.84);
+    }
     diffuseColor.rgb*=.98+(.07*f+.042*g)*(1.-smoothstep(80.,440.,length(vViewPosition)));
     diffuseColor.rgb+=vec3(.02,.068,.093)*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
    }else if(vWall>1.5&&vWall<2.5){
@@ -559,17 +573,57 @@ function streetPass(){
  if(!contact){
   const rt=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h),samples:min(4,renderer.capabilities.maxSamples)})
   const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const uniforms={colorTex:{value:rt.texture},depthTex:{value:rt.depthTexture},metric:{value:new T.Vector4()},amount:{value:0}}
+  const uniforms={colorTex:{value:rt.texture},depthTex:{value:rt.depthTexture},
+   lakePlane:{value:new T.Vector4()},focal:{value:new T.Vector2()},metric:{value:new T.Vector4()},amount:{value:0}}
   const mat=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
    vertexShader:`varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`
     varying vec2 uv0;
     uniform sampler2D colorTex,depthTex;
-    uniform vec4 metric;
+    uniform vec4 metric,lakePlane;
+    uniform vec2 focal;
     uniform float amount;
     float eyeZ(vec2 p){
      float d=texture2D(depthTex,p).x;
      return metric.z/max(1.-d*metric.w,.000001);
+    }
+    // Use the resolved scene depth to trace a reflected sightline. Only
+    // pixels on the lake plane participate. Missing/offscreen hits fade
+    // into the base water colour without another render of the campus.
+    vec3 reflection(vec3 base, float z){
+     vec3 p=vec3((uv0*2.-1.)/focal,-1.)*z;
+     if(abs(dot(lakePlane.xyz,p)+lakePlane.w)>.026||z>145.)return base;
+     vec3 r=reflect(normalize(p),lakePlane.xyz);
+     float grazing=dot(r,lakePlane.xyz);
+     if(grazing<.012||grazing>.82)return base;
+     float t=.48;
+     float last=0.;
+     for(int k=0;k<30;k++){
+      vec3 q=p+t*r;
+      vec2 uv=.5-.5*focal*q.xy/q.z;
+      if(q.z>=0.||any(lessThan(uv,vec2(.002)))||any(greaterThan(uv,vec2(.998))))break;
+      float gap=-q.z-eyeZ(uv);
+      if(gap>=0.){
+       // Refine the depth crossing before rejecting foreground silhouettes.
+       float lo=last,hi=t;
+       for(int j=0;j<5;j++){
+        float mid=(lo+hi)*.5;
+        q=p+mid*r;
+        uv=.5-.5*focal*q.xy/q.z;
+        if(-q.z>eyeZ(uv))hi=mid;
+        else lo=mid;
+       }
+       if(abs(-q.z-eyeZ(uv))>1.6+hi*.035)break;
+       float ripple=sin(p.y*61.+sin(p.x*6.))*sin(p.x*13.+p.y*17.);
+       vec3 hit=texture2D(colorTex,uv+vec2(.001,.0025)*ripple).rgb;
+       float weight=smoothstep(.0,.045,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)))*.61*(1.-smoothstep(.05,.82,grazing))*(1.-smoothstep(75.,145.,z));
+       return mix(base,hit*vec3(.72,.81,.77),weight*amount);
+      }
+      last=t;
+      t=t*1.18+.32;
+      if(t>180.)break;
+     }
+     return base;
     }
     void main(){
      vec3 base=texture2D(colorTex,uv0).rgb;
@@ -595,7 +649,7 @@ function streetPass(){
       float fade=(1.-smoothstep(28.,75.,z))*amount;
       base*=1.-min(.58,.121*occlusion)*fade;
      }
-     gl_FragColor=vec4(base,1.);
+     gl_FragColor=vec4(reflection(base,z),1.);
      #include <colorspace_fragment>
     }`})
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
@@ -604,6 +658,8 @@ function streetPass(){
  const {rt,screen,eye,uniforms}=contact
  rt.setSize(w,h)
  uniforms.metric.value.set(w,h,cam.near,1-cam.near/cam.far)
+ uniforms.lakePlane.value.set(right.z,vertical.z,-forward.z,pos.z+.181)
+ uniforms.focal.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5])
  uniforms.amount.value=clamp((61-pos.z)/22,0,1)
  renderer.setRenderTarget(rt);renderer.render(scene,cam)
  renderer.setRenderTarget(null);renderer.render(screen,eye)
@@ -726,6 +782,16 @@ function visit(t){
  if(t.name==='交流中心 · 大学城中心酒店'){go(V(94,826,2.13),-2.1996,.254);return}
  if(t.name==='第一饭堂'){go(V(-364,193,6.3),.45334,-.02051);return}
  if(t.name==='C10 林荫路'){go(V(-514,557.92,1.93),1.571,.025);return}
+ if(t.name==='一方亭'){go(V(183,506,6),-.578,-.07);return}
+ if(t.name==='湖心岛折桥'){go(V(230,584,18),-2.36,-.44);return}
+ if(t.name==='琴湖'||t.name==='湖心岛'){go(V(160,409,138),.32,-.807);return}
+ if(t.name==='阶梯瀑布'){go(V(102,507,13),-2.92,-.178);return}
+ if(t.name==='月湖'){go(V(34,-230,115),-.7,-.63);return}
+ if(t.name==='韵湖'){go(V(-25,49,136),.1,-.415);return}
+ if(t.name==='游泳场'){go(V(-186,381,3),3,0);return}
+ if(t.name==='八角亭'){go(V(287,532,22),.46,-.55);return}
+ if(t.name==='雅乐黄公祠'||t.name==='应麟黄公祠'){go(V(297,515,11),.4,-.27);return}
+ if(t.name==='仁厚里休闲空间'){go(V(256,530,8),.63,-.14);return}
  if(t.name==='仁厚里美育基地'){go(V(260,492,36),.5,-.447);return}
  if(t.name==='B13 医学院楼'){go(V(90,-256,57),-2.906,-.248);return}
  if(t.name==='B12'){go(V(182,-560,83),-.628,-.517);return}

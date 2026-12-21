@@ -5,6 +5,52 @@ steel = "43575e"
 fence = "2d5048"
 
 
+def pool_details(m):
+    # The west stands recede northwards. Use the seven measured riser lines.
+    for j, index in enumerate(range(48347, 48354)):
+        x, y, _, end = L(points(index)).bounds
+        m.cuboid(x - 0.4, (y + end) / 2, 0.12, 0.81, end - y, 0.51 + j * 0.39, "b3b2af")
+        m.cuboid(x - 0.35, (y + end) / 2, 0.63 + j * 0.39, 0.49, end - y, 0.08, "a97552")
+    ground_keep.append(box(-222, 325, -215, 376))
+    fine = Mesh("fine/游泳场桁架与扶梯")
+    for x in (-198.3, -165.1):
+        for side in (-1, 1):
+            edge = x + side * 12.5
+            for y in (335.1, 355.6, 379.7):
+                for offset in (-0.29, 0.29):
+                    fine.pipe(
+                        [
+                            (edge + side * t, y + offset, z)
+                            for t, z in [
+                                (0.61, 0.29),
+                                (0.61, 0.94),
+                                (0.52, 1.14),
+                                (0.36, 1.22),
+                                (-0.25, 1.22),
+                                (-0.41, 1.14),
+                                (-0.48, 0.92),
+                                (-0.48, 0.32),
+                            ]
+                        ],
+                        0.032,
+                        "c4c6bc",
+                    )
+                fine.cuboid(edge - 0.48 * side, y, 0.38, 0.13, 0.62, 0.042, steel)
+    # White Y frames and diagonal webs visible across the pool.
+    for x in (-181.7, -149.8):
+        for side in (-1, 1):
+            u = x + side * 2.16
+            for k in range(11):
+                y = 332.3 + 5 * k
+                for direction in (-1, 1):
+                    if 0 <= k + direction <= 10:
+                        m.beam((u, y, 2.31), (u, y + 1.47 * direction, 3.56), 0.059, 0.048, white)
+                if k == 10:
+                    continue
+                fine.beam((u, y, 3.11), (u, y + 5, 3.11), 0.04, 0.04, white)
+                fine.pipe([(u, y + i * 0.625, 3.11 + 0.52 * (i % 2)) for i in range(9)], 0.031, white)
+
+
 def courts():
     m = Mesh("sport/游泳场")
     tags["游泳场"] = [-181.7, 357.3, 3]
@@ -32,7 +78,7 @@ def courts():
                         0.071,
                         "d96645" if k in (0, 9) else "fff3c8" if k % 2 else "326e9b",
                     )
-    for x, w, c in [(-214, 5, "aa694c"), (-181.7, 5.5, "41aa9c"), (-149.8, 5.3, "a97552")]:
+    for x, w, c in [(-214, 5, "aa694c"), (-181.7, 5.5, "36948c"), (-149.8, 5.3, "448d88")]:
         for s in (-1, 1):
             for j in range(11):
                 m.cuboid(x + s * (w * 0.5 - 0.35), 332.3 + j * 5, 0.2, 0.14, 0.18, 3.4, white)
@@ -40,6 +86,7 @@ def courts():
         for j in range(10):
             u = x + w * ((j + 0.5) / 10 - 0.5)
             m.cuboid(u, 357.3, 3.58 + 0.58 * (1 - ((u - x) * 2 / w) ** 2), w * 0.1 + 0.02, 51, 0.24, c)
+    pool_details(m)
     m = Mesh("sport/网球场")
     tags["网球场"] = [-160.8, 436.2, 2]
     net = Mesh("net/球网")

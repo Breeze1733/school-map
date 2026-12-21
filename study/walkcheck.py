@@ -1,9 +1,10 @@
-"""Check that deck/ matches the raster and both bridge paths can be followed."""
+"""Check the deck and relief raster, approach routes and traced shorelines."""
 
 import sys
 
 sys.path.insert(0, ".")
 from bridges import *
+from lakeside import bridge, pavilion
 import cv2
 
 field = cv2.imread("web/ground.png")
@@ -44,3 +45,33 @@ ok.append(samples("E1", [(161.5, y) for y in np.arange(795.88, 806.2, 0.126)]))
 ok.append(samples("store", [(-386.45, y) for y in np.arange(530.05, 520.53, -0.12)]))
 ok.append(samples("B2", [xy(372, -62.41 + v, A) for v in np.arange(7.12, 2.6, -0.12)]))
 assert all(ok)
+
+# The island path is a narrow dog-leg. Test the interpolated route, including
+# the corners and both landings, instead of checking only the end points.
+
+island_route = [bridge.interpolate(d).coords[0] for d in np.arange(0.1, bridge.length, 0.15)]
+assert samples("Qin Lake footbridge", island_route)
+assert samples("Yifang Pavilion", [(pavilion[0] + t, pavilion[1]) for t in np.arange(-3, 3, 0.1)])
+assert isle.contains(Point(bridge.coords[-1]))
+assert not water.contains(Point(bridge.coords[0]))
+assert water.is_valid and water.intersection(drive).area < 0.001
+# A regression against the input sheet only. This does not measure real-world accuracy.
+for name, shore in [("Qin west", L(points(42901))), ("Island", isle.exterior), ("Moon", moon.exterior)]:
+    pts = sh.line_interpolate_point(shore, np.arange(0, shore.length, 1))
+    error = sh.distance(pts, water.boundary)
+    print(name, len(pts), "samples, mean / max distance to sheet (m)", error.mean(), error.max())
+    assert error.max() < 0.02
+assert max(water.boundary.distance(Point(p)) for p in qin_bank) < 0.02
+
+
+def ground_sample(x, y):
+    b, nav, h = field[round(2070 - 2 * y), round(1800 + 2 * x)]
+    return int(nav), h * 0.05
+
+
+for basin in [moon, east_pond, cove]:
+    assert ground_sample(*basin.representative_point().coords[0])[0] == 98
+for x, y, low, high in [(0, 612, 9, 10), (-118, -44, 5, 6), (-338, -86, 3, 4)]:
+    nav, z = ground_sample(x, y)
+    assert low <= z <= high and nav != 24
+    print("relief", x, y, z)

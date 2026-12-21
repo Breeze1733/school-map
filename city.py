@@ -174,6 +174,11 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
             B(0, -1.49, base + step - 0.32, min(9, w * 0.38), 3, 0.33, "ede4d0")
             for s in [-1, 1]:
                 B(s * min(3.29, w * 0.15), -2.44, base, 0.22, 0.26, step - 0.33, "cdc8b9")
+    if kind == "class":
+        from architecture import teaching_roof
+
+        teaching_roof(m, key, h)
+        return
     inner = g.buffer(-1.55)
     if not inner.is_empty:
         sh.prepare(inner)
@@ -779,7 +784,11 @@ if __name__ == "__main__":
     approach()
     towers()
     public_blocks()
+    from lakeside import lake_details
+    lake_details(plant)
     forest()
+    from relief import build_relief
+    build_relief()
     from closeup import garden, verge
 
     garden()

@@ -128,8 +128,14 @@ mid = roads[5][0]
 loop = roads[6][0]
 
 
+# The aerial photograph shows a third, curved approach around a planted
+# triangle at the south end of Jiagong Road. Its tangent points are estimated.
+slip = curve([snap(roads[8][0], (105, 638)), (116, 619), (127, 608), (140, 599), snap(loop, (152, 591))], 3)
+
+
 def roadway(margin):
     strips = [g.buffer(w / 2 + margin, quad_segs=5) for g, w in roads]
+    strips.append(slip.buffer(4.5 + margin))
     strips[26] = roads[26][0].buffer(17.5 + margin, cap_style="flat")
     strips.append(axial(box(366.2, -26.4, 375, 25.8)).buffer(margin))
     return join(strips).buffer(4.9, quad_segs=4).buffer(-4.9, quad_segs=4).simplify(0.085)
@@ -138,59 +144,94 @@ def roadway(margin):
 drive = roadway(0)
 border = roadway(2.58)
 lawns = sh.from_wkb(Path("source/lawns.wkb").read_bytes())
-# Water edge taken from the drainage layer. Gaps below walkways are interpolated.
+
+
+# Signed sheet entity numbers, negative when traversed in reverse. The
+# small gaps between adjacent survey segments are joined with straight lines.
+def trace_edges(*entities):
+    return [p for i in entities for p in points(abs(i))[:: 1 if i > 0 else -1]]
+
+
+# Yun Lake, stepped cascade by A5 and Qin Lake. 42901 is the measured
+# revision of the western shore, not the earlier proposed landscaping.
+east_bank = [
+    (17, 126),
+    *trace_edges(35190, -35191),
+    *points(35192)[1:],
+    (60, 281),
+    (65, 322),
+    *trace_edges(35227, -35202, *range(35206, 35211)),
+    *trace_edges(
+        *range(35353, 35359),
+        35352,
+        35351,
+        35349,
+        35350,
+        35348,
+        35347,
+        35346,
+        35345,
+        35344,
+        -35193,
+        35295,
+        35299,
+        35307
+    ),
+]
+qin_bank = trace_edges(-35189, -30574, -42902, 42905, 42906, 42907, -42908, -42904, -42901)
+isle = P(trace_edges(30572, -30566, -30567, 30568, -30569, 30570, -30571))
 pond = P(
     [
-        (17, 126),
-        *points(35190),
-        *points(35191)[::-1],
-        (62, 241),
-        (60, 281),
-        (65, 322),
-        (74, 344),
-        (76, 357),
-        (87, 357),
-        (87, 393),
-        (91, 412),
-        (91, 436),
-        (99, 437),
-        (99, 478),
-        (108, 478),
-        (108, 482),
-        (128, 482),
-        (159, 496),
-        (209, 492),
-        (235, 475),
-        (261, 483),
-        (273, 519),
-        (272, 539),
-        (249, 568),
-        (225, 578),
-        (158, 577),
-        (139, 570),
-        (155, 546),
-        (149, 537),
-        (132, 545),
-        (114, 560),
-        (95, 534),
-        (73, 515),
-        (66, 497),
-        (79, 481),
-        (79, 449),
-        (79, 366),
+        *east_bank,
+        *qin_bank,
+        (78.3, 454.4),
+        (81.2, 454.4),
+        (81.2, 436.4),
+        (73.5, 436.4),
+        (73.5, 389.3),
+        (75.5, 389.3),
+        (75.5, 366),
         (34, 366),
         (34, 378),
         (17, 378),
     ]
-).buffer(0)
-isle = ease(P(path("196,517 193,505 204,495 221,505 215,521 233,537 222,547 198,551 192,539 202,525")), 4)
-pond = pond.difference(isle)
+).difference(isle)
+
+# The separate cove behind Renhouli and the pond around B1 are both
+# visible on the campus guide. Stop at the roads, not the buried channels.
+reed_islet = ease(P(path("282,505 290,512 302,511 304,508 293,501 284,501")), 2)
+cove = shape(30575).difference(reed_islet)
+east_pond = P(trace_edges(30616, 30619, -30620, 30617, 30618))
+# Outer waterline beside the concert hall. Retain the gap for the footpath.
+moon = P(
+    trace_edges(
+        36648,
+        36649,
+        36650,
+        -36651,
+        -36652,
+        36653,
+        -36654,
+        -36655,
+        36656,
+        -36657,
+        36658,
+        36694,
+        36720,
+        -36721,
+        -36722,
+        36723,
+        36718,
+        -36719,
+    )
+)
+moon_walk = L([(-107, -150), (-49, -72), (-37, -54)])
 bay = (
     P(path("15,107 85,107 115,95 125,47 103,11 66,-12 42,0 12,48"))
     .difference(disk(0, 0, 47, 60))
     .difference(ease(box(32, 37, 120, 102), 24))
 )
-pond = pond.union(bay).union(ease(P(path("-70,-134 -44,-100 -5,-84 8,-110 -20,-123 -42,-157")), 10))
+pond = join([pond, bay, cove, east_pond, moon.difference(line(moon_walk, 9))])
 water = pond.difference(border)
 promenade = streets.shore_walk(water)
 landscape = (

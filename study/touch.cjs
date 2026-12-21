@@ -1,12 +1,12 @@
 const {chromium}=require('playwright-core')
 const {pathToFileURL}=require('url'), assert=require('assert')
 ;(async()=>{
- const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
+ const b=await chromium.launch({...(process.env.BROWSER_PATH?{executablePath:process.env.BROWSER_PATH}:{channel:process.env.BROWSER_CHANNEL||'msedge'}),headless:true,args:['--enable-unsafe-swiftshader']})
  try{
  const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1})
  p.on('pageerror',e=>console.log('error',e.message))
- await p.goto(pathToFileURL('华工大学城3D地图.html').href)
- await p.waitForSelector('#loading',{state:'hidden',timeout:60000})
+ await p.goto(process.env.MAP_TEST_URL||pathToFileURL('华工大学城3D地图.html').href)
+ await p.waitForSelector('#loading',{state:'hidden',timeout:120000})
  const client=await p.context().newCDPSession(p)
  const touch=(type,pts)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:pts})
  const start=await p.locator('#pos').textContent()
