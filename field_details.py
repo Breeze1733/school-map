@@ -210,23 +210,32 @@ def sports_edges():
                 m.beam((*a, z), (*b, z), 0.046, 0.046, "304843", 5)
             net.quad((*a, 0.18), (*b, 0.18), (*b, h), (*a, h), "304844")
 
-    for x, y, a in [(-218.6, -91.7, 0.21), (-348.1, 401.26, -0.132)]:
+    from sports import tracks
+
+    for x, y, a, half, radius, side, key in tracks:
 
         def pt(u, v):
             dx, dy = xy(u, v, a)
             return (x + dx, y + dy)
 
         def perimeter(s, t):
-            return L([pt(50.8 * cos(v), s * 42.2 + 50.8 * sin(v)) for v in t])
+            return L([pt(50.8 * cos(v), s * half + 50.8 * sin(v)) for v in t])
 
         for s in (-1, 1):
             for start, end in [(0.017, 0.46), (0.52, 0.976)]:
                 p = perimeter(s, np.linspace(start * s * pi, end * s * pi, 62))
+                # Follow the extended sprint apron, keeping openings at each end.
+                if start < 0.1 and side == 1:
+                    p = L(
+                        [pt(50.8, s * (half + 0.86)), pt(50.8, s * 74), pt(39, s * 74)] + list(p.coords)[32:]
+                    )
+                elif end > 0.9 and side == -1 and s == 1:
+                    p = L(list(p.coords)[:30] + [pt(-39, 74), pt(-49, 74)])
                 for q in sh.get_parts(p.difference(drive.buffer(0.44))):
                     if q.length > 1.4:
                         fence(q, 3.28)
             if x < -300 or s == 1:
-                for start, end in [(-42, -3), (3, 42)]:
+                for start, end in [(-half, -3), (3, half)]:
                     seg = L([pt(s * 50.8, start), pt(s * 50.8, end)])
                     for q in sh.get_parts(seg.difference(drive.buffer(0.44))):
                         if q.length > 1.4:
@@ -458,7 +467,7 @@ def north_approach():
     m.skin(box(139.7, 770, 146.93, 804.09), 0.186, "c8c4bb", 0.057)
     ground_keep.extend([box(139, 781.7, 177, 826), box(139, 770, 147.2, 782)])
     # Setback path, separated from R11 by grass. Do not reproduce temporary works.
-    line0 = L([(179, 800), (213, 822.7), (250, 824.8), (288, 835.2), (337, 835.2), (378, 834.67), (414, 820)])
+    line0 = L([(179, 800), (213, 822.7), (250, 824.8), (285, 844.1), (337, 844.1), (383, 844.1), (422, 818)])
     p = line(line0, 3.49).difference(drive).difference(join(blocks).buffer(0.53))
     m.skin(p, 0.192, "c8c7bd", 0.04)
     ground_keep.append(p)

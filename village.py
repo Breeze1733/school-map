@@ -100,6 +100,7 @@ def renhouli():
 def annexes(court, village):
     """Newer structures shown in the SCUT annotated aerial of Renhouli."""
     grey = "4c5054"
+    wood = "5e3c2e"
     pale = "d6d2c7"
     angle = -0.32
 
@@ -186,3 +187,18 @@ def annexes(court, village):
     plaza = plaza.difference(join([water, border, lobby, *village]))
     court.skin(plaza, 0.25, "cdc6b5", 0.012)
     ground_keep.append(plaza)
+
+    tags["书韵香咖啡店"] = [x, y, 5.4]
+    B(0, -3.69, 6.42, 11.55, 0.27, 0.84, "ece8e0")
+    for u in (-6.8, -2.5, 2.6, 7.1):
+        X, Y = local(-23.2 + u, -16.32)
+        if not plaza.contains(disk(X, Y, 1.61)):
+            continue
+        m.beam((X, Y, 0.25), (X, Y, 0.97), 0.08, 0.08, wood)
+        m.beam((X, Y, 0.97), (X, Y, 1.06), 0.7, 0.7, "d7cdb8", 18)
+        for a in range(4):
+            dx, dy = xy(1.14, 0, a * pi / 2 + angle)
+            m.cuboid(X + dx, Y + dy, 0.25, 0.46, 0.46, 0.46, wood, angle)
+        if u in (-6.8, 2.6):
+            m.beam((X, Y, 0.25), (X, Y, 2.67), 0.046, 0.046, wood)
+            m.beam((X, Y, 2.5), (X, Y, 2.96), 1.75, 0.07, "c49089", 8)

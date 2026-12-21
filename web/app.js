@@ -95,6 +95,9 @@ function facades(){
   m.rotation.order='ZXY';m.rotation.z=angle+PI/2;m.rotation.x=PI/2
   m.position.set(x,y,z);scene.add(m)
  }
+ lettering('西亚兴安',-414.47,254.52,7.29,0,1.59,5.12,'#f3e9dd',true)
+ lettering('西亚兴安超市',-412.75,265.93,4.14,0,7.43,0.98,'#fff1db')
+ lettering('书韵香咖啡店',272.86,550.9,6.85,-PI/2-.32,5.5,.61,'#474439')
  const stopA=4.36526
  for(const u of [-3.54,3.54]){
   const x=-305.382+u*cos(stopA)-.645*sin(stopA),y=62.198+u*sin(stopA)+.645*cos(stopA)
@@ -389,12 +392,19 @@ async function loadMesh(file,city){
 }
 function makePlaces(tags){
  const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z),kind,rank,alias})
+ const services={
+  'D4 教师宿舍':'物业服务中心 物业办公室','C1 宿舍':'打印店','C10 宿舍':'快递取件点 打印店',
+  'C11 宿舍':'尚学空间 一站式学生社区','第二饭堂':'顺丰快递服务中心',
+  '图书馆':'木棉空间 打印机 咖啡厅','书韵香咖啡店':'仁厚里 咖啡厅 cafe',
+  '南区田径场':'教学区体育场 教学区运动场 足球场 跑道','生活区田径场':'生活区体育场 运动场 足球场 跑道',
+  '中心酒店泳池':'酒店游泳池','游泳场':'游泳池 游泳馆','西亚兴安超市':'一饭对面 学生服务中心'
+ }
  const prominent=['图书馆','教学主楼','A4 教学主楼','体育馆','南门','中心广场','韵湖','南区田径场','学术大讲堂','生活区田径场','第一饭堂']
  for(const [name,[x,y,h]] of Object.entries(tags)){
   const code=name.split(' ')[0]
   const extra=info.campus.find(a=>a[0].match(/^[ABCD]\d+/)?.[0]===code)?.[0]||''
   const important=prominent.includes(name)
-  add(name,x,y,h+2.3,name.endsWith('湖')?'water':important?'major':'poi',important?2:3,extra+(name==='图书馆'?' T3 library':name==='南门'?' 正门 gate 校名石 校训石 南门广场':name==='南天桥'?' 南区天桥 南区人行天桥 南桥 一饭天桥':name==='北天桥'?' 北区天桥 北区人行天桥 北桥 二饭天桥':name==='第一饭堂'?' 一饭 第一食堂':name==='第二饭堂'?' 二饭 第二食堂':name.startsWith('E')?' E区 研究生公寓 知行空间':name==='中心广场'?' 文雍广场':name==='医保中心'?' 校医院 门诊部':name==='B12'?' 基础实验楼 实验楼':name==='生活区商铺'?' 二饭对面':name==='C10 林荫路'?' C17 校道 林荫大道':name==='学术大讲堂'?' T1 礼堂':''))
+  add(name,x,y,h+2.3,name.endsWith('湖')?'water':important?'major':'poi',important?2:3,extra+' '+(services[name]||'')+(name==='图书馆'?' T3 library':name==='南门'?' 正门 gate 校名石 校训石 南门广场':name==='南天桥'?' 南区天桥 南区人行天桥 南桥 一饭天桥':name==='北天桥'?' 北区天桥 北区人行天桥 北桥 二饭天桥':name==='第一饭堂'?' 一饭 第一食堂':name==='第二饭堂'?' 二饭 第二食堂':name.startsWith('E')?' E区 研究生公寓 知行空间 一站式学生社区 E区快递服务中心':name==='中心广场'?' 文雍广场':name==='医保中心'?' 校医院 门诊部':name==='B12'?' 基础实验楼 实验楼':name==='生活区商铺'?' 二饭对面':name==='C10 林荫路'?' C17 校道 林荫大道':name==='学术大讲堂'?' T1 礼堂':''))
  }
  add('华南理工大学 · 大学城校区',-30,104,55,'major',0,'华工 SCUT')
  add('广州大学城',-1550,690,25,'district',0,'小谷围')
@@ -782,13 +792,27 @@ function visit(t){
  if(t.name==='交流中心 · 大学城中心酒店'){go(V(94,826,2.13),-2.1996,.254);return}
  if(t.name==='第一饭堂'){go(V(-364,193,6.3),.45334,-.02051);return}
  if(t.name==='C10 林荫路'){go(V(-514,557.92,1.93),1.571,.025);return}
+ if(t.name==='E2 与 E3 北台阶'){go(V(342,951,74),-3.084,-.414);return}
+ if(t.name==='生活区田径场'){go(V(-247,258,148),-.615,-.69);return}
+ if(t.name==='南区田径场'){go(V(-95,-212,116),-.82,-.57);return}
+ if(t.name==='C6 南排球场'){go(V(-472,244,58),-.19,-1.352);return}
+ if(t.name==='西三门羽毛球场'){go(V(-518,385,89),.03,-1.366);return}
+ if(t.name==='中心酒店网球场'){go(V(-127,715,107),.862,-.71);return}
+ if(t.name==='西亚兴安超市'){go(V(-404.6,251.8,3.1),-.831,.177);return}
+ if(t.name==='书韵香咖啡店'){go(V(259,523,7),.435,-.107);return}
+ if(t.name==='B12 南广场'){go(V(166,-599,92),-.54,-.757);return}
+ if(t.name==='B13 东广场'){go(V(202,-431,83),-1.108,-.691);return}
+ if(t.name==='体育馆'){go(V(-95,133,74),-.72,-.387);return}
+ if(t.name==='第二冷站'){go(V(-154,714,77),-.607,-.613);return}
+ if(t.name==='中心酒店泳池'){go(V(-98,719,65),.81,-.758);return}
  if(t.name==='一方亭'){go(V(183,506,6),-.578,-.07);return}
  if(t.name==='湖心岛折桥'){go(V(230,584,18),-2.36,-.44);return}
  if(t.name==='琴湖'||t.name==='湖心岛'){go(V(160,409,138),.32,-.807);return}
  if(t.name==='阶梯瀑布'){go(V(102,507,13),-2.92,-.178);return}
  if(t.name==='月湖'){go(V(34,-230,115),-.7,-.63);return}
  if(t.name==='韵湖'){go(V(-25,49,136),.1,-.415);return}
- if(t.name==='游泳场'){go(V(-186,381,3),3,0);return}
+ if(t.name==='网球场'){go(V(-79,294,108),-.96,-.667);return}
+ if(t.name==='游泳场'){go(V(-165,381,2.3),-2.93,.03);return}
  if(t.name==='八角亭'){go(V(287,532,22),.46,-.55);return}
  if(t.name==='雅乐黄公祠'||t.name==='应麟黄公祠'){go(V(297,515,11),.4,-.27);return}
  if(t.name==='仁厚里休闲空间'){go(V(256,530,8),.63,-.14);return}

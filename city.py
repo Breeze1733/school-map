@@ -120,6 +120,8 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
     for X, Y, a, w, inside in sides(g):
         if w < 3:
             continue
+        if key == "学生服务中心" and X > -415.5 and w > 18:
+            continue
         if key.startswith("A4 ") and abs(Y - 412.2) < 0.3 and w > 60:
             continue
         if kind == "class" and key in ("A1", "A2", "A3") and X > -24 and abs(sin(a)) > 0.96:
@@ -288,8 +290,8 @@ def precincts():
     for k, j, n in [
         ("交流中心 · 大学城中心酒店", 63751, 8),
         ("医保中心", 63943, 7),
-        ("第二冷站", 63925, 6),
-        ("学生服务中心", 63864, 2),
+        ("第二冷站", 63925, 4),
+        ("学生服务中心", 63864, 3),
         ("生活区商铺", 63865, 2),
         ("生活区配楼", 63929, 4),
         ("西门服务楼", 63750, 2),
@@ -298,6 +300,10 @@ def precincts():
             from streetphotos import hotel
 
             hotel(k, shape(j))
+        elif j == 63925:
+            from site_details import cold_station
+
+            cold_station(k, shape(j))
         else:
             building(k, shape(j), 25.2 if j == 63943 else n * 3.91, n)
     dining()
@@ -316,7 +322,7 @@ def precincts():
         ][j]
         below = P(edge + [(455, 690), (110, 690)])
         graduate(
-            f"E{j + 1} 研究生宿舍{side}栋", shape(site), below, 40 if j == 0 else 44.4, 11 if j == 0 else 12
+            f"E{j + 1} 研究生宿舍{side}栋", shape(site), below, 40.8 if j == 0 else 44.4, 11 if j == 0 else 12
         )
     classrooms()
     from districts import works, public_fronts, locations
@@ -466,15 +472,12 @@ def recreation():
             B(j * w / round(w / 4.32) - w / 2, 0.21, 0, 0.73, 1.85, 14.17, chalk)
         for z in (5.99, 12):
             B(0, 0.3, z, w, 2.91, 0.64, chalk)
+    from groundstudy import gym_roof
+
     for k in range(4):
 
         def ray(u, v):
-            a, b = [(u, -1), (1, u), (-u, 1), (-1, -u)][k]
-            return (
-                -193.55 + a * (39.81 - 4.17 * u * u) * v,
-                243.46 + b * (55.8 - 6.4 * u * u) * v,
-                30.21 - 17.42 * v**0.73 + 3.24 * v * u * u,
-            )
+            return gym_roof(k, u, v)
 
         for i in range(32):
             u = i / 16 - 1
@@ -492,23 +495,12 @@ def recreation():
         a, b, h = ray(-1, 1)
         m.beam((a + (a + 193) * 0.15, b + (b - 243) * 0.12, 0.3), (a, b, h), 1, 0.69, chalk)
     m.skin(disk(-193.55, 243.46, 5.6), 31, chalk, 28.63, glass)
-    for x, y, a, key in [(-218.6, -91.7, 0.21, "南区田径场"), (-348.1, 401.26, -0.132, "生活区田径场")]:
-        m = Mesh("sport/" + key)
+    from sports import tracks, track_site
+
+    for track in tracks:
+        x, y, a = track[:3]
+        m = track_site(*track)
         B = m.frame(x, y, a)
-        mark(key, x, y, 1)
-
-        def oval(d):
-            return translate(
-                rotate(L([(0, -42.2), (0, 42.2)]).buffer(d, quad_segs=35), a, use_radians=True), x, y
-            )
-
-        ground_keep.append(oval(51))
-        m.skin(oval(50.52), 0.15, "4f9787")
-        m.skin(oval(48), 0.19, "b45643", -0.04)
-        m.skin(oval(36.5), 0.213, "659556")
-        for i in range(9):
-            d = 36.5 + i * 1.22
-            m.skin(oval(d + 0.089).difference(oval(d)), 0.218, "fcf0d5")
         for i in range(14):
             B(0, 7.5 * i - 48.75, 0.218, 68, 7.5, 0.014, "6c9a58" if i % 2 else "76a35d")
         m.skin(disk(x, y, 9.22).difference(disk(x, y, 9.06)), 0.27, chalk)
@@ -775,6 +767,11 @@ if __name__ == "__main__":
     precincts()
     core()
     recreation()
+    from site_details import plazas, graduate_site, market
+
+    plazas()
+    graduate_site()
+    market()
     walks()
     from groundstudy import b11, b2, transit, approach, towers, public_blocks
 

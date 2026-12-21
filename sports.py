@@ -51,6 +51,26 @@ def pool_details(m):
                 fine.pipe([(u, y + i * 0.625, 3.11 + 0.52 * (i % 2)) for i in range(9)], 0.031, white)
 
 
+def pool_canopy(m):
+    # The western basin has a pale segmented cover in the aerial mosaic.
+    # Its depth and the shallow camber are estimated. Leave the eastern basin open.
+    def point(j, y):
+        return (-198.3 + 1.08 * j, y, 5.61 + 1.69 * (1 - (j / 12) ** 2))
+
+    for j in range(-12, 12):
+        for k in range(10):
+            y = 331.8 + 5.1 * k
+            tone = "c4cbc4" if k % 3 == 1 and j in (-7, -2, 2, 7) else "ebe7dc"
+            m.quad(point(j, y), point(j + 1, y), point(j + 1, y + 5.1), point(j, y + 5.1), tone)
+    for k in range(11):
+        y = 331.8 + 5.1 * k
+        m.pipe([point(j, y) for j in range(-12, 13, 2)], 0.092, "bcbcb2")
+        for j in (-12, 12):
+            x, _, z = point(j, y)
+            m.cuboid(x, y, 0.26, 0.145, 0.19, z - 0.26, white)
+            m.beam((x, y, 4.35), point(j * 5 / 6, y), 0.069, 0.069, white)
+
+
 def courts():
     m = Mesh("sport/游泳场")
     tags["游泳场"] = [-181.7, 357.3, 3]
@@ -87,6 +107,7 @@ def courts():
             u = x + w * ((j + 0.5) / 10 - 0.5)
             m.cuboid(u, 357.3, 3.58 + 0.58 * (1 - ((u - x) * 2 / w) ** 2), w * 0.1 + 0.02, 51, 0.24, c)
     pool_details(m)
+    pool_canopy(m)
     m = Mesh("sport/网球场")
     tags["网球场"] = [-160.8, 436.2, 2]
     net = Mesh("net/球网")
@@ -99,21 +120,48 @@ def courts():
             u, v = mix((x, y), (X, Y), j / n)
             m.cuboid(u, v, z, 0.097, 0.097, h, fence)
 
+    def tennis(x, y):
+        B = m.frame(x, y, 0)
+        B(0, 0, 0.014, 19.28, 36.6, 0.19, "609884")
+        B(0, 0, 0.203, 10.97, 23.77, 0.021, "3d729c")
+        for s in [-1, 1]:
+            for w in (4.115, 5.485):
+                B(s * w, 0, 0.224, 0.071, 23.84, 0.009, white)
+            B(0, s * 11.885, 0.224, 11.05, 0.081, 0.011, white)
+            B(0, s * 6.4, 0.224, 8.23, 0.075, 0.009, white)
+            B(s * 6.385, 0, 0.2, 0.11, 0.11, 1.1, steel)
+        B(0, 0, 0.224, 0.07, 12.8, 0.01, white)
+        net.cuboid(x, y, 0.21, 12.77, 0.024, 1, "7194ad")
+        B(0, 0, 1.21, 12.8, 0.052, 0.062, white)
+
+    # The hotel courts are a separate, uncovered pair west of the access road.
+    main_courts = m
+    m = Mesh("sport/酒店室外运动区")
+    ground_keep.append(box(-76, 743, -33.7, 821))
+    tags["中心酒店网球场"] = [-54, 801, 2]
+    for x in (-63.65, -44.35):
+        tennis(x, 801)
+    for x in (-73.3, -34.7):
+        screen(x, 782.7, x, 819.3, 0.16, 3.8)
+    for y in (782.7, 819.3):
+        screen(-73.3, y, -34.7, y, 0.16, 3.8)
+    tags["中心酒店泳池"] = [-54, 761, 1]
+    m.skin(rect(-54, 761, 38, 32), 0.195, "ccbea9", 0.03)
+    m.skin(rect(-54, 761, 32, 23), 0.22, white, 0.19)
+    m.skin(rect(-54, 761, 31, 22), 0.243, "6ab3c1")
+    for y in (746, 776):
+        for x in range(-69, -36, 5):
+            m.cuboid(x, y, 0.2, 2.06, 0.72, 0.25, "e3dfd1")
+    for x in (-71, -37):
+        for y in (749, 773):
+            m.beam((x, y, 0.2), (x, y, 2.3), 0.05, 0.05, steel)
+            m.beam((x, y, 2.3), (x, y, 2.64), 1.43, 0.09, "b3b19a")
+
+    m = main_courts
     ground_keep.append(box(-216, 396, -119, 477))
     for y in (416.5, 456.05):
         for x in (-189.45, -170.05, -150.65, -131.35):
-            B = m.frame(x, y, 0)
-            B(0, 0, 0.014, 19.28, 36.6, 0.19, "609884")
-            B(0, 0, 0.203, 10.97, 23.77, 0.021, "3d729c")
-            for s in [-1, 1]:
-                for w in (4.115, 5.485):
-                    B(s * w, 0, 0.224, 0.071, 23.84, 0.009, white)
-                B(0, s * 11.885, 0.224, 11.05, 0.081, 0.011, white)
-                B(0, s * 6.4, 0.224, 8.23, 0.075, 0.009, white)
-                B(s * 6.385, 0, 0.2, 0.11, 0.11, 1.1, steel)
-            B(0, 0, 0.224, 0.07, 12.8, 0.01, white)
-            net.cuboid(x, y, 0.21, 12.77, 0.024, 1, "7194ad")
-            B(0, 0, 1.21, 12.8, 0.052, 0.062, white)
+            tennis(x, y)
         for x in (-199.1, -160.36, -121.7):
             screen(x, y - 18.3, x, y + 18.3, 0.16, 4.44)
         for Y in (y - 18.3, y + 18.3):
@@ -138,16 +186,17 @@ def courts():
     for j in range(7):
         m.cuboid(-213.6, 398.5 + j * 6, 0.17, 0.17, 0.19, 11.2, white)
     m.cuboid(-209, 416.5, 11, 10.2, 37, 0.31, "ad7755")
-    # White twin barrel vault over the eastern pair, visible by autumn 2024.
-    for y in [416.5, 456.05]:
-        for s in [-1, 1]:
-            for j in range(8):
-                m.cuboid(-131.35 + s * 9.46, y - 17.9 + j * 5.11, 0.2, 0.26, 0.28, 7.94, white)
+    # Covered pair at the NE corner. The four southern courts are open.
+    y = 456.05
+    for x in (-160.3, -140.95, -121.8):
+        for j in range(8):
+            m.cuboid(x, y - 17.9 + j * 5.11, 0.2, 0.26, 0.28, 7.94, white)
+    for x in (-150.55, -131.35):
+
+        def pt(t, Y):
+            return (x + 0.8 * (t - 12), y + Y, 8 + 2.37 * (1 - ((t - 12) / 12) ** 2))
+
         for j in range(24):
-
-            def pt(t, Y):
-                return (-140.95 + 0.8 * t, y + Y, 8 + 2.37 * (1 - ((t - 12) / 12) ** 2))
-
             m.quad(pt(j, -18.3), pt(j, 18.3), pt(j + 1, 18.3), pt(j + 1, -18.3), white)
             for Y in (-18.3, 18.3):
                 m.beam(pt(j, Y), pt(j + 1, Y), 0.102, 0.102, steel, 5)
@@ -162,8 +211,6 @@ def courts():
         (x, y, -0.352)
         for x, y in [(-343.06, 526.78), (-325.06, 520.16), (-307.03, 513.52), (-288.95, 506.92)]
     ]
-    centers.extend((x, 401.95, 0) for x in (-572.71, -555.62, -538.65))
-    tags["西三门篮球场"] = [-555.62, 401.95, 1.8]
     for x, y, a in centers:
         B = m.frame(x, y, a)
         p = rect(x, y, 15, 28, a)
@@ -192,8 +239,47 @@ def courts():
             g = disk(x + dx, y + dy, 0.25)
             m.skin(g.difference(g.buffer(-0.036)), 3.21, "c34224", 3.16)
 
+    m = Mesh("sport/C6 南排球场")
+    tags["C6 南排球场"] = [-477, 253.96, 2]
+    for index in (57926, 57932, 57949):
+        x, y = L(points(index)).centroid.coords[0]
+        y += 4.48
+        B = m.frame(x, y, 0)
+        ground_keep.append(rect(x, y, 24.1, 15.1))
+        B(0, 0, 0.04, 24.03, 15, 0.132, "b67051")
+        g = rect(x, y, 18, 9)
+        m.skin(g, 0.18, "487f6a")
+        m.skin(g.difference(g.buffer(-0.072)), 0.20, white)
+        for u in (-3, 0, 3):
+            B(u, 0, 0.19, 0.075, 9, 0.019, white)
+        for v in (-5.2, 5.2):
+            B(0, v, 0.18, 0.105, 0.105, 2.54, steel)
+        net.cuboid(x, y, 1.61, 0.026, 9.98, 1, "7194ad")
+        B(0, 0, 2.6, 0.055, 10.5, 0.061, white)
+
     m = Mesh("sport/宿舍区羽毛球场")
     records = json.loads(Path("source/rackets.json").read_text("utf8"))
+
+    def badminton(x, y, a):
+        B = m.frame(x, y, a)
+        g = rect(x, y, 7.54, 15.28, a)
+        ground_keep.append(g.buffer(0.48))
+        m.skin(g, 0.195, "be8272", 0.05)
+        B(0, 0, 0.195, 6.1, 13.4, 0.012, "496f99")
+        for side in [-1, 1]:
+            for w in (2.59, 3.05):
+                B(w * side, 0, 0.21, 0.046, 13.44, 0.012, white)
+            for d in (1.98, 5.94, 6.7):
+                B(0, d * side, 0.21, 6.14, 0.045, 0.012, white)
+            B(0, 4.34 * side, 0.21, 0.043, 4.73, 0.012, white)
+            B(3.11 * side, 0, 0.2, 0.072, 0.072, 1.55, steel)
+        net.cuboid(x, y, 0.98, 6.22, 0.016, 0.77, "7194ad", a)
+        B(0, 0, 1.74, 6.28, 0.038, 0.049, white)
+
+    tags["西三门羽毛球场"] = [-555.62, 401.95, 1.7]
+    for x in (-566.2, -545.05):
+        for y in (393.9, 401.95, 410):
+            badminton(x, y, pi / 2)
     for name, y in [
         ("C8 与 C9 间羽毛球场", 401.95),
         ("C9 北羽毛球场", 462.39),
@@ -204,20 +290,7 @@ def courts():
         xs = [x for i, x, v, a in records["badminton"] if abs(y - v) < 0.01]
         tags[name] = [float(np.mean(xs)), y, 1.3]
         for x in xs:
-            B = m.frame(x, y, 0)
-            g = rect(x, y, 7.54, 15.28)
-            ground_keep.append(g.buffer(0.48))
-            m.skin(g, 0.195, "668979", 0.05)
-            B(0, 0, 0.195, 6.1, 13.4, 0.012, "548473")
-            for side in [-1, 1]:
-                for w in (2.59, 3.05):
-                    B(w * side, 0, 0.21, 0.046, 13.44, 0.012, white)
-                for d in (1.98, 5.94, 6.7):
-                    B(0, d * side, 0.21, 6.14, 0.045, 0.012, white)
-                B(0, 4.34 * side, 0.21, 0.043, 4.73, 0.012, white)
-                B(3.11 * side, 0, 0.2, 0.072, 0.072, 1.55, steel)
-            net.cuboid(x, y, 0.98, 6.22, 0.016, 0.77, "7194ad")
-            B(0, 0, 1.74, 6.28, 0.038, 0.049, white)
+            badminton(x, y, 0)
 
     tags["C10 南乒乓球区"] = [-435.7, 466.69, 1.1]
     for i in range(57360, 57396, 6):
@@ -234,3 +307,77 @@ def courts():
                 B(0.58 * s, 0.96 * t, 0.17, 0.073, 0.07, 0.7, steel)
         B(0, 0, 0.927, 0.029, 2.74, 0.005, white)
         B(0, 0, 0.932, 1.81, 0.023, 0.148, "c5c5be")
+
+
+# Centres and axes from arc pairs 44928..44938 / 49233..49251.
+# x, y, rotation, half straight, inner radius, sprint side, name
+tracks = [
+    (-218.635, -91.743, 0.2095, 42.2, 36.5, -1, "南区田径场"),
+    (-348.16, 401.26, -0.1299, 40, 37.92, 1, "生活区田径场"),
+]
+
+
+def track_site(x, y, a, half, radius, side, key):
+    m = Mesh("sport/" + key)
+    tags[key] = [x, y, 1]
+
+    def pt(u, v):
+        dx, dy = xy(u, v, a)
+        return x + dx, y + dy
+
+    def oval(d):
+        return L([pt(0, -half), pt(0, half)]).buffer(d, quad_segs=48)
+
+    # The sprints project beyond the tangent of the oval. Keep the white
+    # lines continuous where the two lane systems intersect.
+    lo, hi = (-half, 72.87) if side < 0 else (-73, 73)
+    lanes = 9 if side < 0 else 10
+    width = 1.22 if side < 0 else 1.216
+    sprint = rect(*pt(side * (radius + lanes * width / 2), (lo + hi) / 2), lanes * width, hi - lo, a)
+    pad = oval(50.52).union(sprint.buffer(0.66)).difference(drive)
+    ground_keep.append(pad.buffer(0.65))
+    m.skin(pad, 0.15, "4f9787")
+    outer = 46.26 if side < 0 else 50.08
+    m.skin(oval(outer).union(sprint).difference(drive), 0.19, "b45643", -0.04)
+    m.skin(oval(radius), 0.213, "659556")
+    stripes = []
+    for i in range(9):
+        d = radius + i * width
+        stripes.append(oval(d + 0.074).difference(oval(d)))
+    for i in range(lanes + 1):
+        stripes.append(rect(*pt(side * (radius + i * width), (lo + hi) / 2), 0.074, hi - lo, a))
+    for v in (lo, hi, hi - 100):
+        stripes.append(rect(*pt(side * (radius + lanes * width / 2), v), width * lanes, 0.11, a))
+    m.skin(join(stripes).intersection(pad), 0.235, white)
+
+    net = Mesh("net/" + key + "球门")
+    m.skin(disk(x, y, 0.15), 0.275, white)
+    for s in (-1, 1):
+        centre = pt(0, s * 41.5)
+        arc = disk(*centre, 9.15, 36)
+        m.skin(arc.difference(arc.buffer(-0.12)).intersection(rect(x, y, 68, 72, a)), 0.268, white)
+        m.skin(disk(*centre, 0.16), 0.27, white)
+        for t in (-1, 1):
+            corner = disk(*pt(34 * t, 52.5 * s), 1)
+            m.skin(corner.difference(corner.buffer(-0.1)).intersection(rect(x, y, 68, 105, a)), 0.27, white)
+            front = pt(3.68 * t, s * 52.5)
+            rear = pt(3.68 * t, s * 54.41)
+            m.beam((*front, 2.73), (*rear, 0.26), 0.055, 0.055, white)
+            net.quad((*front, 0.26), (*front, 2.73), (*rear, 0.28), (*rear, 0.26), "9dabaf")
+        net.quad(
+            (*pt(-3.68, s * 52.5), 2.73),
+            (*pt(3.68, s * 52.5), 2.73),
+            (*pt(3.68, s * 54.41), 0.26),
+            (*pt(-3.68, s * 54.41), 0.26),
+            "9dabaf",
+        )
+    if side < 0:
+        for index in (44917, 44892):
+            strip = shape(index)
+            m.skin(strip, 0.241, "b95e4b")
+            m.skin(strip.difference(strip.buffer(-0.065)), 0.26, white)
+        for index in (44884, 44915):
+            circle = shape(index)
+            m.skin(circle, 0.24, "d5cec0")
+            m.skin(circle.difference(circle.buffer(-0.11)), 0.258, white)
+    return m

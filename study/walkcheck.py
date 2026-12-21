@@ -75,3 +75,26 @@ for x, y, low, high in [(0, 612, 9, 10), (-118, -44, 5, 6), (-338, -86, 3, 4)]:
     nav, z = ground_sample(x, y)
     assert low <= z <= high and nav != 24
     print("relief", x, y, z)
+
+# The graduate terrace is continuous ground rather than a bridge. Sample
+# across both flights at centre and either side, including both approaches.
+for x in (332, 334, 336):
+    stairs = np.array([ground_sample(x, y) for y in np.arange(812, 849, 0.125)])
+    nav, z = stairs.T
+    assert not np.isin(nav, [98, 255]).any()
+    assert z[0] < 0.3 and z[-1] < 0.3 and 2.85 < max(z) < 3
+    assert np.abs(np.diff(z)).max() < 0.35
+    print("E2/E3", x, len(z), "samples, largest rise", np.abs(np.diff(z)).max())
+
+from sports import tracks
+
+# Compare sampled boundary lines to their source vertices, in sheet metres.
+for x, y, a, half, radius, side, key in tracks:
+    for index, offset in ([(44928, 1.22), (45014, 10.98)] if side < 0 else [(49233, 0), (49231, 12.16)]):
+        local = [xy(u - x, v - y, -a) for u, v in points(index)]
+        residual = max(abs(abs(u) - radius - offset) for u, _ in local)
+        print(key, index, "lateral difference", residual)
+        assert residual < 0.15
+        assert not L(points(index)).intersects(drive)
+    inner = L([(x + u, y + v) for u, v in [xy(0, -half, a), xy(0, half, a)]])
+    assert inner.distance(drive) > radius

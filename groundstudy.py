@@ -499,20 +499,21 @@ def public_blocks():
         )
     m.beam((-193.55, 243.46, 33.197), (-193.55, 243.46, 33.51), 7.57, 7.57, "c8c8c2", 42)
 
-    def roof(u, v):
-        return (
-            -193.55 + u * (39.81 - 4.17 * u * u) * v,
-            243.46 - (55.8 - 6.4 * u * u) * v,
-            30.48 - 17.42 * v**0.73 + 3.24 * v * u * u,
-        )
+    # Follow the four curved roof patches with tapered, ribbed skylights.
+    for k in range(4):
 
-    for j in range(12):
-        a = 0.135 + j * 0.066
-        b = a + 0.066
-        m.quad(roof(-0.23, a), roof(0.16, a), roof(0.16, b), roof(-0.23, b), "b3a681")
-        m.beam(roof(-0.23, a), roof(0.16, a), 0.079, 0.079, "686761", 6)
-        for t in (-0.23, -0.035, 0.16):
-            m.beam(roof(t, a), roof(t, b), 0.085, 0.085, steel, 6)
+        def roof(u, v):
+            return gym_roof(k, u, v, 0.22)
+
+        for j in range(12):
+            a = 0.13 + j * 0.048
+            b = a + 0.048
+            w = 0.123 if k % 2 == 0 else 0.086
+            for t in (-w, 0):
+                m.quad(roof(t, a), roof(t + w, a), roof(t + w, b), roof(t, b), "768588")
+            m.beam(roof(-w, a), roof(w, a), 0.08, 0.08, steel, 6)
+            for t in (-w, 0, w):
+                m.beam(roof(t, a), roof(t, b), 0.081, 0.081, steel, 6)
     for x in (-221, -215, -209, -203, -185, -179, -173, -167):
         y = 193.18 + 0.103 * abs(x + 195)
         m.cuboid(x, y, 1.21, 4.58, 0.44, 9.91, "345969")
@@ -582,3 +583,13 @@ def b11():
             F(x, y - 0.467, 27.62 + h + j * 0.077, 0.5, 0.095, 0.04, edge)
     for z, r, h in [(28.05, 0.28, 1.25), (29.3, 0.152, 1.11), (30.41, 0.315, 1.61)]:
         m.beam((230.67, 414.52, z), (230.67, 414.52, z + h), r, r, "d2d1c8", 10)
+
+
+def gym_roof(k, u, v, lift=0):
+    """Shared curved metal roof and skylight reference surface."""
+    a, b = [(u, -1), (1, u), (-u, 1), (-1, -u)][k]
+    return (
+        -193.55 + a * (39.81 - 4.17 * u * u) * v,
+        243.46 + b * (55.8 - 6.4 * u * u) * v,
+        30.21 - 17.42 * v**0.73 + 3.24 * v * u * u + lift,
+    )

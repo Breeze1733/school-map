@@ -36,11 +36,14 @@ def academic():
     # A5 has seven window bays above two recessed storeys.
     x, y = 57.47, 448.4
     m = Mesh("block/A5")
-    tags["A5"] = [x, y, 52]
+    tags["A5"] = [x, y, 53.75]
     blocks.append(rect(x, y, 30.6, 35.22))
     m.cuboid(x, y, 0.15, 24.6, 29.5, 9, dark)
     m.cuboid(x, y, 8.9, 29.4, 34, 40.4, brick)
     m.cuboid(x, y, 49.3, 28.3, 33, 0.16, "b6b2a7")
+    # Keep the existing parapet line. The roof headhouse reaches H=53.75.
+    m.cuboid(x, y, 49.46, 10.6, 13.4, 4.07, brick)
+    m.cuboid(x, y, 53.53, 10.94, 13.7, 0.22, "b6b2a7")
     for k in range(4):
         B = m.frame(x, y, k * pi / 2)
         w, d, n = (30.6, 17.61, 7) if k % 2 == 0 else (35.22, 15.3, 8)

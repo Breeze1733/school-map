@@ -13,7 +13,7 @@ def graduate(key, g, south, h, n):
     # balconies on original perimeter edges, never on the internal height cut.
     m = Mesh("block/" + key)
     blocks.append(g)
-    tags[key] = [*g.centroid.coords[0], h + 3.8]
+    tags[key] = [*g.centroid.coords[0], h + 3.6]
     from closeup import balconies, corridor
 
     fine = Mesh("fine/" + key)
@@ -21,7 +21,7 @@ def graduate(key, g, south, h, n):
     belt = "c3c3bf"
     shadow = "4a5154"
     for high, foot in enumerate((g.difference(south), g.intersection(south))):
-        H = h + 3.8 * high
+        H = h + 3.6 * high
         m.skin(foot, H - 0.35, "aaa89e", 0.09, wall)
         m.skin(foot.difference(foot.buffer(-0.29, join_style=2)), H, belt, H - 0.36)
         roof = foot.buffer(-2.1)
@@ -36,7 +36,7 @@ def graduate(key, g, south, h, n):
         if w < 1.8:
             continue
         high = int(south.contains(Point(x, y)))
-        H = h + high * 3.8
+        H = h + high * 3.6
         N = n + high
         B = m.frame(x, y, a)
         entrance = abs(a) < 0.01 and 21 < w < 24 and not inner
