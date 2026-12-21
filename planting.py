@@ -345,4 +345,9 @@ def shrubbery():
                     m.inst(
                         p.x, p.y, 0.23, rng.uniform(0.82, 1.43), rng.uniform(-pi, pi), rng.uniform(0.61, 0.98)
                     )
+    # Clipped hedge at the D4 side of the staircase, below the sight line.
+    from bridges import southXY
+
+    for offset in (4.8, 5.55):
+        row([southXY(s, offset) for s in (108, 116, 124, 132, 136)], 0.16, 0.93)
     print("Shrubs", len(instances["trees/shrub"]))

@@ -2,7 +2,6 @@
 
 from terrain import *
 from library import PORTICO
-from bridgeheads import kerb_cuts
 from teaching import WELL, CENTER, BAY, NORTH, SOUTH
 import cv2
 
@@ -28,9 +27,6 @@ height = np.full((N, N), 5, np.uint8)
 walls = np.full((N, N), 255, np.uint8)
 fill(nav, water, 98)
 fill(height, drive, 0)
-# Replace the default pavement step at each dropped kerb. The same sloped
-# faces as the rendered crossing will supply these heights below.
-fill(height, kerb_cuts().buffer(-0.26), 0)
 fill(height, disk(0, 0, 55.8, 90), 39)
 fill(height, arc(0, 0, 55.6, 67, radians(97), radians(223)), 39)
 fill(height, arc(0, 0, 55.7, 75.1, A - 0.458, A + 0.458), 21)
@@ -56,7 +52,7 @@ for column in PORTICO:
 
 
 # Draw the elevated walk layer directly from the same triangles as the renderer.
-def surface_triangles(tris, deck, flight=False):
+def surface_triangles(tris, deck, flight=False, replace=False):
     for tri in tris:
         a, b, c = tri
         u = b - a
@@ -73,7 +69,8 @@ def surface_triangles(tris, deck, flight=False):
         V = (dy * u[0] - dx * u[1]) / det
         mask = (U >= -0.002) & (V >= -0.002) & (U + V <= 1.002)
         grid = height[J:M, I:K]
-        grid[mask] = np.maximum(grid[mask], np.rint((a[2] + U * u[2] + V * v[2])[mask] * 20))
+        levels = np.rint((a[2] + U * u[2] + V * v[2])[mask] * 20)
+        grid[mask] = levels if replace else np.maximum(grid[mask], levels)
         if deck:
             nav[J:M, I:K][mask] = 24
         elif flight:
@@ -93,8 +90,10 @@ for path in ["web/region.gz", "web/campus.gz"]:
         for name, n, f in meta["mesh"]:
             pts = np.frombuffer(fin.read(n * 12), "<f4").reshape((-1, 3))
             face = np.frombuffer(fin.read(f * 16), "<u4").reshape((-1, 4))[:, :3]
-            if name == "street/天桥桥头":
-                surface_triangles(pts[face], False)
+            # Use just the sloped kerbs. Paint, drains and roadside barriers
+            # share the apron mesh and are not part of the walking surface.
+            if name == "street/天桥坡口":
+                surface_triangles(pts[face], False, replace=True)
             if name.startswith(("deck/", "relief/")):
                 surface_triangles(
                     pts[face],

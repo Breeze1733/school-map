@@ -30,11 +30,23 @@
 | [2022-10-21](https://www.arcgis.com/home/item.html?id=356472a9dc3942a28c6c0ad2294d0751) | [桥跨与校道](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227630/427291) | [桥面](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227625/427292)、[球场侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227625/427291) | 南桥两侧支路上的过街线。北桥外露的红色桥面及靠篮球场一侧的直段。 |
 | [2025-03-25](https://www.arcgis.com/home/item.html?id=b98f2696e07a47f19695e3c57eded357) | [生活区](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227630/427290)、[体育馆侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227631/427292) | [二饭侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227625/427291)、[跨路顶棚](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227625/427292)、[东侧引道](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227626/427293) | 南桥弧形长棚与两侧铺地。北桥有深色顶棚，露天引道呈浅灰色，东端向网球场北侧弯入。 |
 
-- 南桥沿用图元 61947 至 61950 的桥缘控制点，调整光伏板端面、檐口、桥下支承和两端接坡。体育馆一侧的铺地分向南坪和篮球场，西侧沿生活区弯道展开。过街线只设在两条校内支路上。
-- 北桥沿中环东路中央分隔带、篮球场北边线和网球场北边线校准。图元 58462 至 58485 给出了早期折梯和棚缘，影像显示东端连续缓弯，西端沿球场顺向落地。调整了桥轴，保留图纸里的梯道分幅和通向二饭的支路。二饭一侧的转角、平台与门厅接法属于推断。
-- 两期影像标注的源分辨率分别为 0.31 米和 0.5 米，平面精度字段分别为 5 米和 8.47 米。没有找到能看清北桥梯级的近地照片。桥高、各段坡度、梯级数、栏杆和桥墩截面、铺装及路缘细节采用估算，步行采样仅检验模型内部衔接。
+#### 近地照片和取舍
 
-`study/walkcheck.py` 沿南、北主桥分别采样 697 点和 654 点，另查两侧楼梯、中间推车槽、二饭平台和四处桥头。南桥两条支路的过街口各查三条步行线，每条 120 点，相邻采样最大高差为 0.10 米。测试还检查导出模型中距路面基准 4.90 米以下的桥梁构件是否侵入车道。此项只用于检出建模穿插，不能作为车辆限高依据。
+下表链接到百度地图街景的局部画面。时间按全景记录的拍摄日填写。可用同一拍摄点的其他角度核对桥头与周围建筑的相对位置。仓库中只保留链接。
+
+| 拍摄日 | 视角 | 能确认的细节 |
+| --- | --- | --- |
+| 2022-12-26 | [北桥全跨](https://mapsv0.bdimg.com/?qt=pdata&sid=0900480012221226110648872HR&pos=0_0&z=2&from=PC) · [另一侧车道的梁底](https://mapsv0.bdimg.com/?qt=pdata&sid=0900480012221226095046111HR&pos=0_1&z=2&from=PC) · [排水弯管近景](https://mapsv0.bdimg.com/?qt=pdata&sid=0900480012221226095046111HR&pos=1_7&z=4&from=PC) | 圆形双柱、横梁、浅色竖杆栏杆、沿梁外缘的白管及绕梁下接的弯头。车道一侧有白色矮隔栏，另一侧有绿色围栏。拍摄时桥面还没加顶棚，模型保留 2025 年影像中的顶棚。 |
+| 2013-12-22 | [二饭南立面](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221523542895D&pos=0_1&z=2&from=PC) · [门前校道及支路](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221523528895D&pos=0_0&z=2&from=PC) | 可见玻璃转角、楼外梯、砖铺广场和丁字路口支路上的过街线。拍摄时北桥尚未建成。楼外梯和北桥下桥梯道是两处不同设施。 |
+| 2019-10-09 | [网球场一侧的校道弯道](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124521402P&pos=0_0&z=2&from=PC) | 校道过街线、路缘、步道与绿坡的位置关系。引道接入的具体曲线结合[较新的东侧影像](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227626/427294)估计。 |
+| 2013-12-22 | [南桥生活区梯脚](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221522305855D&pos=0_0&z=2&from=PC) · [侧面分段及平台](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221522261015D&pos=1_4&z=4&from=PC) · [体育馆口](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221320336915D&pos=0_1&z=2&from=PC) | 生活区侧分段上行，梯段在棚外，桥下有修剪灌木。体育馆侧为坡道，能看到高低错开的两片棚面。 |
+| 2022-12-26 | [南桥桥下](https://mapsv0.bdimg.com/?qt=pdata&sid=0900480012221226095015001HR&pos=0_1&z=2&from=PC) | 弧形桥腹、柱墩和支路出入口的相对位置。 |
+
+- 南桥沿用图元 61947 至 61950 的桥缘控制点。生活区侧改为两跑梯道，体育馆一侧的铺地分向南坪和篮球场。西端梯级数量和推车槽宽度为估算。
+- 北桥按中环东路、篮球场北边线和网球场北边线定位。图元 58462 至 58485 记录了早期折梯与棚缘。近年的俯视影像里，东侧是连续弯坡，西侧沿篮球场顺向落地。[二饭与篮球场间的广场](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227625/427290)连接生活区校道，过街线在丁字路口的支路上。
+- 现有近景无法看清北桥每一级踏步，也无法确认二饭门槛与连廊的实际高差。模型暂按西侧两跑各 17 级、中间平台长 4.4 米、中央推车槽宽 0.88 米建模。通往二饭的支路暂设 4 级，平台标高 5.37 米，末端贴合二饭斜向外墙。转角、门位、雨棚支承和标高为推定值，不能用作实测数据。两期卫星影像标注的源分辨率分别为 0.31 米和 0.5 米，平面精度字段分别为 5 米和 8.47 米。
+
+`study/walkcheck.py` 沿南北主桥分别采样 697 点和 654 点。两座桥的梯道、北桥二饭连廊、北桥两端至校道的铺装以及四处过街坡口都检查左、中、右三条路线。过街坡口相邻采样最大高差为 0.10 米。脚本也检查导出模型中距路面基准 4.90 米以下的桥梁构件是否侵入车道。此项只用于检出建模穿插，不能作为车辆限高依据。
 
 ### 跑道与步行检查
 

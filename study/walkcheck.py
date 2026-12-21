@@ -38,11 +38,13 @@ def nflight(pts):
 ok = [
     samples("south", [southXY(s, 0) for s in np.arange(0.25, 139.6, 0.2)]),
     samples("north", [northXY(s, 0) for s in np.arange(north_start + 0.25, north_end, 0.2)]),
-    samples("canteen", nflight([(110.6, 0), (110.6, 11.2), (118.7, 17.6), (118.7, 21)])),
 ]
 # Test both stair lanes, the bicycle channel and both curb approaches.
 for t in (-2.1, 0, 2.1):
-    ok.append(samples("west", nflight([(114, t), (121.6, t), (126, t), (north_foot - 0.2, t)])))
+    ok.append(
+        samples("south west", [southXY(s, t) for s in np.arange(south_end - 1, south_foot - 0.2, 0.12)])
+    )
+    ok.append(samples("north west", nflight([(114, t), (121.6, t), (126, t), (north_foot - 0.2, t)])))
     for xy0, start, end in [(southXY, 0, 139.78), (northXY, north_start, north_foot)]:
         for s, d in [(start, 1), (end, -1)]:
             route = [xy0(s + d * u, t) for u in np.arange(-4.0, 4.1, 0.125)]
@@ -162,6 +164,43 @@ for x, y, a, w in entrances():
         assert (nav == 0).all() and min(z[0], z[-1]) >= 0.15 and z[len(z) // 2] < 0.05
         assert np.abs(np.diff(z)).max() < 0.12
 
+# Follow both edges of the canteen turn through the short stair to the
+# glazed entrance. The side paths converge just outside the double doors.
+from bridgeheads import plaza_exit, paving
+
+aprons = paving()
+turn_routes = []
+for lane in (-1.5, 0, 1.5):
+    route = nflight(
+        [(110.6 + lane, 0), (110.6 + lane, 10.8), (119.5 + lane, 16.55), (119.6 + 0.55 * lane, 20.8)]
+    )
+    assert samples("canteen", route)
+    turn_routes.append(route)
+    levels = [ground_sample(x, y) for x, y in route]
+    assert all(k == 24 for k, _ in levels)
+    assert abs(levels[-1][1] - 5.37) < 0.04
+    assert all(h >= z for (_, h), (_, z) in zip(levels, levels[1:]))
+
+    # Test all the way out to each road. Check paving coverage as well as
+    # height, since bare grass can have the same raster value as a footway.
+    for name, points0, exit0 in [
+        (
+            "tennis",
+            [northXY(north_start, lane), (-129, 486 + lane), (-109, 478 + lane), (-94, 474 + lane)],
+            list(entrances())[-1],
+        ),
+        ("plaza", [northXY(north_foot, lane), (-321, 549 + lane), (-339, 555 + lane)], plaza_exit()),
+    ]:
+        x, y, a, w = exit0
+        points0.extend([tuple(np.add((x, y), xy(lane, d, a))) for d in (w / 2 + 3.4, w / 2, 0)])
+        path0 = L(points0)
+        assert aprons.covers(path0), (name, path0.difference(aprons))
+        row = [ground_sample(*path0.interpolate(d).coords[0]) for d in np.arange(0, path0.length, 0.125)]
+        assert all(k in (0, 24) for k, _ in row)
+        assert row[-1] == (0, 0)
+        assert max(abs(h - z) for (_, h), (_, z) in zip(row, row[1:])) <= 0.16
+        print("North approach", name, lane, len(row), "samples")
+
 # Follow the new bridge through both turns and across the west landing.
 from yunlake import centre, span, pits
 from library import HEIGHT, FRONT, REAR_ROOF, SKYLIGHT, PORTICO
@@ -213,6 +252,19 @@ with gzip.open("web/campus.gz") as f:
         low = tris[tris[:, :, 2].min(axis=1) < 4.9, :, :2]
         footprint = sh.convex_hull(sh.multipoints(low))
         assert not sh.intersects(drive, footprint).any(), name
+        if name == "viaduct/北天桥":
+            # Walking heights alone miss posts and railings. Check the
+            # actual solids above each route, including both sides of the turn.
+            low_z = tris[:, :, 2].min(axis=1)
+            high_z = tris[:, :, 2].max(axis=1)
+            envelopes = sh.convex_hull(sh.multipoints(tris[:, :, :2]))
+            tree = sh.STRtree(envelopes)
+            for route in turn_routes:
+                levels = np.array([ground_sample(x, y)[1] for x, y in route])
+                steps, faces = tree.query(sh.points(route), predicate="dwithin", distance=0.24)
+                hits = (high_z[faces] > levels[steps] + 0.38) & (low_z[faces] < levels[steps] + 2.05)
+                assert not hits.any(), (np.asarray(route)[steps[hits]][:3], tris[faces[hits]][:1])
+            print("Canteen turn and doorway clear along all three routes")
         verified.add(name)
     assert verified == {"viaduct/南天桥", "viaduct/北天桥"}
     print("Both road crossings clear below 4.90 m in model")

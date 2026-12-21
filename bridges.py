@@ -40,6 +40,7 @@ def southXY(s, t):
 
 # Chainage increases towards the dormitories. Anchor the new centreline
 # at the median, the gap north of the tennis fence and the basketball courts.
+south_end, south_foot = 119.78, 139.78
 north_start, north_end = -16.2, 114.8
 north_foot = north_end + 18.0
 north_width = 4.2
@@ -68,7 +69,7 @@ def bridge_axes():
 
 def southZ(s):
     # Short level thresholds, constant middle grade, eased crest.
-    return profile(min(s, 139.78 - s), 46, 6.10)
+    return profile(s, 46, 6.10)
 
 
 def northZ(s):
@@ -108,14 +109,15 @@ def rail(m, a, b, metal=white):
 
 
 def canopy_z(t):
-    return 3.984 - 0.031 * t * t
+    # The gym panorama shows an offset clerestory, with the south leaf higher.
+    return 4.03 - 0.145 * abs(t) + (0.44 if t < 0 else 0)
 
 
 def build(southern):
     name = "南天桥" if southern else "北天桥"
     m = Mesh("viaduct/" + name)
     deck = Mesh("deck/" + name)
-    xy0, z0, d, w = (southXY, southZ, 139.78, 4) if southern else (northXY, northZ, north_end, north_width)
+    xy0, z0, d, w = (southXY, southZ, south_end, 4) if southern else (northXY, northZ, north_end, north_width)
     tags[name] = [*xy0(67, 0), 10.1]
     start = 0 if southern else north_start
 
@@ -136,7 +138,7 @@ def build(southern):
 
     if southern:
         wire = Mesh("net/防护网")
-        stations = np.linspace(0, d, 34)
+        stations = np.linspace(0, d, 29)
     else:
         stations = sorted([*np.linspace(start, 37.8, 15), *np.linspace(42, 106.4, 16), 110.6, d])
     ground_keep.append(line(L([xy0(s, 0) for s in stations]), w * 2 + 4))
@@ -150,9 +152,11 @@ def build(southern):
             bar(a + 0.023, a + 0.05, -w, w, 0.013, 0.013, "3e4649")
         for t in [-1, 1]:
             wall(a, b, t * w, -0.59, 0, "d2d2cb")
-            wall(a, b, t * (w - 1.13), -1, -0.55, post)
-            bar(a, b, t * (w - 1.13), t * (w - 1.47), -1, -1, post)
-            wall(a, b, t * (w - 1.47), -1, -0.56, post)
+            outer, inner = (w - 1.13, w - 1.47) if southern else (w - 0.67, w - 1.92)
+            depth = 1 if southern else 1.13
+            wall(a, b, t * outer, -depth, -0.55, post)
+            bar(a, b, t * outer, t * inner, -depth, -depth, "999a95")
+            wall(a, b, t * inner, -depth, -0.56, post)
             if not openRail((a + b) / 2, t):
                 bar(a, b, t * (w - 0.25), t * w, 0.15, 0.15, white)
                 wall(a, b, t * (w - 0.25), 0, 0.15, post)
@@ -166,7 +170,14 @@ def build(southern):
                         v = e + (0.19 if not i else -0.19) * (j + 1)
                         bar(v, v + 0.036, t * (w - 0.42), t * (w - 0.25), 0.016, 0.016, "535f63")
             if not southern:
+                # The white collector runs under the projecting fascia.
+                m.beam(p(a, t * 4.06, -0.765), p(b, t * 4.06, -0.765), 0.082, 0.082, white)
+                for s in (a, (a + b) / 2):
+                    m.beam(p(s, t * 4.06, -0.84), p(s, t * 4.06, -0.56), 0.034, 0.034, steel, 5)
                 continue
+            if t < 0:
+                wall(a, b, 0, 4.01, 4.47, "697c81")
+                bar(a, b, -0.12, 0.19, 4.49, 4.49, white)
             u = t * 3.61
             # Fine rectangular mesh on the road span, and cranked uprights.
             if a >= 29 and b < 112:
@@ -179,14 +190,15 @@ def build(southern):
                 m.pipe([p(a, u - 0.31 * t, 3.18), p(b, u - 0.31 * t, 3.18)], 0.031, blue)
             # Base shoes, cap plates and the dark fascia visible from the road.
             m.beam(p(a, t * 3.31), p(a, t * 3.31, 0.26), 0.225, 0.225, steel, 8)
-            m.beam(p(a, t * 3.31, 0.26), p(a, t * 3.31, 3.66), 0.148, 0.148, "53636c", 8)
+            m.beam(p(a, t * 3.31, 0.26), p(a, t * 3.31, canopy_z(t * 3.31) - 0.10), 0.148, 0.148, "53636c", 8)
             wall(a, b, t * 4.02, -0.44, -0.25, "465c70")
             wall(a, b, t * 4.04, -0.25, -0.18, "afc0cb")
-            m.beam(p(a, t * 3.31, 2.8), p(a, t * 2.46, 3.69), 0.071, 0.071, steel, 5)
+            m.beam(p(a, t * 3.31, 2.8), p(a, t * 2.46, canopy_z(t * 2.46) - 0.13), 0.071, 0.071, steel, 5)
             wall(a, b, t * 3.33, 3.3, 3.56, steel)
-            wall(a, b, t * 4.43, 3.23, 3.39, "476179")
+            eave = canopy_z(t * 4.43)
+            wall(a, b, t * 4.43, eave - 0.19, eave + 0.016, "c1c9c2")
             for j in range(5):
-                u = t * 0.886 * j
+                u = t * max(0.001, 0.886 * j)
                 v = t * 0.886 * (j + 1)
 
                 m.quad(
@@ -213,13 +225,36 @@ def build(southern):
     cross(d, -w, w, -0.59, 0, post)
     # Keep the clearance envelope of the two carriageways free. The crossheads
     # transfer the two longitudinal beams to individual elastomer pads.
-    supports = [17, 32, 48, 90, 106, 123] if southern else [5, 25, 47.5, 86.5, 104, 113]
+    supports = [17, 32, 48, 90, 106, 118.6] if southern else [5, 25, 47.5, 86.5, 104, 113]
     for s in supports:
         x, y, z = p(s)
         a, b = p(s - 0.1), p(s + 0.1)
         angle = atan2(b[1] - a[1], b[0] - a[0])
         B = m.frame(x, y, angle)
         assert drive.distance(Point(x, y)) > 1.6
+        if not southern:
+            # Two round shafts and a straight crosshead, seen from both carriageways.
+            B(0, 0, z - 1.97, 1.42, 8.08, 0.77, "bdbbb2")
+            for side in [-1, 1]:
+                cx, cy = xy0(s, side * 2.49)
+                m.beam((cx, cy, 0), (cx, cy, z - 1.95), 0.56, 0.56, "c0beb3", 14)
+                m.beam((cx, cy, 0.01), (cx, cy, 0.23), 0.60, 0.60, "adab9f", 14)
+                B(0, side * (w - 1.3), z - 1.21, 0.88, 0.7, 0.11, "45484b")
+                # S-bend around the end of the cap and return down the back of the pier.
+                if s in (47.5, 86.5):
+                    u = s + (0.85 if s > 67 else -0.85)
+                    path = [
+                        (4.06, -0.765),
+                        (4.06, -1.23),
+                        (3.1, -1.23),
+                        (3.1, -1.91),
+                        (2.49, -2.09),
+                        (2.49, 0.18 - z),
+                    ]
+                    m.pipe([p(u, side * t, h) for t, h in path], 0.084, white, 8)
+                    for h in (1, 2.55, 3.75):
+                        m.beam(p(u, side * 2.49, h - z), p(s, side * 2.49, h - z), 0.045, 0.045, steel, 5)
+            continue
         m.skin(rect(x, y, 1.04, 1.52, angle).buffer(0.16), z - 1.45, "b4b3ad", 0.01)
         B(0, 0, 0.01, 1.72, 2.17, 0.36, "9e9f99")
         B(0, 0, z - 1.76, 1.32, 6.65, 0.56, "bdbeb7")
@@ -227,7 +262,7 @@ def build(southern):
             B(0, side * (w - 1.3), z - 1.21, 0.82, 0.65, 0.23, "424b50")
             m.beam(p(s, side * 0.65, -2.15), p(s, side * 2.38, -1.55), 0.33, 0.25, "b4b3ad", 6)
     # Close the triangular daylight gaps below the toe of each ramp.
-    for e, sign in [(start, 1), (d, -1)] if southern else [(start, 1)]:
+    for e, sign in [(start, 1)]:
         for k in (-1, 1):
             for j in range(4):
                 a, b = e + sign * j * 3.5, e + sign * (j + 1) * 3.5
@@ -238,10 +273,10 @@ def build(southern):
         for s in (0, d):
             for t in (-3.31, 3.31):
                 if s:
-                    m.beam(p(s, t), p(s, t, 3.66), 0.148, 0.148, "53636c", 8)
+                    m.beam(p(s, t), p(s, t, canopy_z(t) - 0.1), 0.148, 0.148, "53636c", 8)
             for t in [-1, 1]:
                 for j in range(5):
-                    u, v = t * 0.886 * j, t * 0.886 * (j + 1)
+                    u, v = t * max(0.001, 0.886 * j), t * 0.886 * (j + 1)
                     m.quad(
                         p(s, u, canopy_z(u)),
                         p(s, v, canopy_z(v)),
@@ -249,11 +284,14 @@ def build(southern):
                         p(s, u, canopy_z(u) - 0.18),
                         steel,
                     )
+        staircase(m, deck, southXY, south_end, south_foot, 4, 6.1)
         return
     # Later aerial imagery shows the dark straight roof over the centre span only.
     for i in range(16):
-        a = 37.8 + i * 4.4375
-        b = a + 4.4375
+        # Keep the last post outside the full width of the canteen turn.
+        bay = (106.4 - 37.8) / 16
+        a = 37.8 + i * bay
+        b = a + bay
         for t in [-1, 1]:
             for s in [a, b] if i == 15 else [a]:
                 m.beam(p(s, t * 3.72), p(s, t * 3.72, 3.76), 0.13, 0.13, "b1b9b9", 6)
@@ -268,71 +306,136 @@ def build(southern):
             wall(a, b, t * 4.66, 3.44, 3.65, white)
             bar(a, b, t * 3.99, t * 4.66, 3.7, 3.7, white)
             wall(a, b, t * 3.72, 3.47, 3.73, steel)
-    stairs(m, deck)
+    staircase(m, deck, northXY, north_end, north_foot, north_width, north_top)
+    canteen_link(m, deck)
 
 
-def stairs(m, deck):
-    """Two straight flights alongside the courts, with a separate turn to the canteen."""
+def flight(m, deck, at, s0, s1, z0, z1, n, w):
+    # Recess the wheel channel between low kerbs. Handrails on its edges
+    # used to cut across the turning space at the entrance to the canteen.
+    def strip(obj, a, b, l, r, h, k, c):
+        obj.quad(at(a, l, h), at(a, r, h), at(b, r, k), at(b, l, k), c)
 
+    rise, step = (z0 - z1) / n, (s1 - s0) / n
+    ground_keep.append(line(L([at(s0, 0, 0)[:2], at(s1, 0, 0)[:2]]), 2 * w + 2))
+    strip(deck, s0, s1, -0.44, 0.44, z0, z1, "96988f")
+    strip(m, s0, s1, -w, w, z0 - 0.49, z1 - 0.49, "9b9890")
+    for side in (-1, 1):
+        l, r = side * 0.44, side * w
+        for j in range(n):
+            a, b = s0 + j * step, s0 + (j + 1) * step
+            h = z0 - rise * j
+            strip(deck, a, b, l, r, h, h, "c7c1b6" if j % 2 else "c2bcb1")
+            strip(m, b, b, l, r, h, h - rise, "948c80")
+            for q in (0.036, 0.078):
+                strip(m, b - q - 0.022, b - q, l, r, h + 0.008, h + 0.008, "80796e")
+            for t in (l, r):
+                m.quad(at(a, t, h), at(b, t, h), at(b, t, h - rise - 0.49), at(a, t, h - 0.49), "b2aea4")
+            # Thin transverse ribs in the sloping concrete wheel track.
+            strip(
+                m, a, a + 0.035, side * 0.06, side * 0.37, h + 0.01, h + 0.01 - 0.035 * rise / step, "737871"
+            )
+        for t in (r - side * 0.13, l + side * 0.064):
+            m.beam(at(s0, t, z0 + 0.087), at(s1, t, z1 + 0.087), 0.117, 0.117, "dfddd3", 6)
+        t = r - side * 0.14
+        rail(m, at(s0, t, z0), at(s1, t, z1), post)
+        # The outer stringer hides the stepped slab edge in the side view.
+        for t in (r, r - side * 0.21):
+            m.quad(
+                at(s0, t, z0 - 0.49), at(s1, t, z1 - 0.49), at(s1, t, z1 + 0.2), at(s0, t, z0 + 0.2), "cecac2"
+            )
+        strip(m, s0, s1, r, r - side * 0.21, z0 + 0.2, z1 + 0.2, white)
+
+
+def landing(m, deck, left, right, z):
+    # Both side edges share their endpoints with the neighbouring segments.
+    a, b = left
+    c, d = right
+    g = P([a, b, d, c])
+    assert g.is_valid
+    ground_keep.append(g.buffer(1.4))
+    m.skin(g, z - 0.023, "b3b0a7", z - 0.49)
+    deck.skin(g, z, "c5c3b9")
+    for i, j in ((a, b), (c, d)):
+        rail(m, (*i, z), (*j, z))
+        m.beam((*i, z + 0.07), (*j, z + 0.07), 0.104, 0.104, white, 6)
+
+
+def staircase(m, deck, axis, start, end, w, top):
+    def at(s, t, z):
+        return (*axis(s, t), z)
+
+    h = (top + 0.2) / 2
+    mid = (start + end) / 2
+    a, b = mid - 2.2, mid + 2.2
+    flight(m, deck, at, start, a, top, h, 17, w)
+    landing(m, deck, (axis(a, -w), axis(b, -w)), (axis(a, w), axis(b, w)), h)
+    flight(m, deck, at, b, end, h, 0.2, 17, w)
+    for side in (-1, 1):
+        t = side * (w - 0.14)
+        for s, z, d in [(a, h, 1), (b, h, -1), (end, 0.2, 1)]:
+            m.pipe(
+                [at(s, t, z + 1.21), at(s + 0.36 * d, t, z + 1.21), at(s + 0.36 * d, t, z + 0.84)],
+                0.057,
+                post,
+            )
+        m.beam(at(mid, side * 2, 0), at(mid, side * 2, h - 0.47), 0.44, 0.44, post, 10)
+        # Marker bands at the two edges of the rest platform.
+        for s in (a + 0.28, b - 0.28):
+            m.quad(
+                *[
+                    at(s + u, side * t, h + 0.009)
+                    for u, t in [(-0.12, 0.51), (0.12, 0.51), (0.12, w - 0.26), (-0.12, w - 0.26)]
+                ],
+                "a29b8c"
+            )
+    # Close both ends of the landing slab and the stair foot.
+    for s, z in [(start, top), (end, 0.2)]:
+        m.quad(at(s, -w, z), at(s, w, z), at(s, w, z - 0.49), at(s, -w, z - 0.49), post)
+
+
+def canteen_link(m, deck):
     def pt(s, t, z):
         return (*northXY(s, t), z)
 
-    def landing(corners, z):
-        g = P([northXY(*c) for c in corners])
-        ground_keep.append(g.buffer(1.4))
-        m.skin(g, z - 0.026, "aaa79e", z - 0.52)
-        deck.skin(g, z, "c5c3b9")
-        for i, j in [(0, 3), (1, 2)]:
-            rail(m, pt(*corners[i], z), pt(*corners[j], z))
+    def side(u, v, z):
+        return pt(110.6 + v, u, z)
 
-    def flight(s0, s1, z0, z1, n, turn=False):
-        # The two pedestrian runs have individual nosings. Only the middle
-        # bicycle channel is a slope, so the walking raster follows the treads.
-        def at(d, u, z):
-            return pt(110.6 + u, d, z) if turn else pt(d, u, z)
-
-        def strip(obj, a, b, l, r, h, k, c):
-            obj.quad(at(a, l, h), at(a, r, h), at(b, r, k), at(b, l, k), c)
-
-        rise = (z0 - z1) / n
-        step = (s1 - s0) / n
-        ground_keep.append(line(L([at(s0, 0, 0)[:2], at(s1, 0, 0)[:2]]), 11))
-        strip(deck, s0, s1, -0.4, 0.4, z0, z1, "9b9d95")
-        strip(m, s0, s1, -4.2, 4.2, z0 - 0.42, z1 - 0.42, "a29f99")
-        for j in range(n):
-            a, b = s0 + step * j, s0 + step * (j + 1)
-            h = z0 - j * rise
-            for side in (-1, 1):
-                l, r = side * 0.4, side * 4.2
-                strip(deck, a, b, l, r, h, h, "c5beb3")
-                strip(m, b, b, l, r, h, h - rise, "948c80")
-                strip(m, b - 0.066, b - 0.018, l, r, h + 0.007, h + 0.007, "918980")
-                for t in (l, r):
-                    m.quad(at(a, t, h), at(b, t, h), at(b, t, h - rise - 0.42), at(a, t, h - 0.42), "b4afa7")
-        for t in (-4.09, -0.4, 0.4, 4.09):
-            rail(m, at(s0, t, z0), at(s1, t, z1), post)
-            m.beam(at(s0, t, z0 - 0.01), at(s1, t, z1 - 0.01), 0.136, 0.136, white, 6)
-
-    z = (north_top + 0.2) / 2
-    flight(north_end, 121.6, north_top, z, 17)
-    landing([(121.6, -4.2), (121.6, 4.2), (126, 4.2), (126, -4.2)], z)
-    flight(126, north_foot, z, 0.2, 17)
-    m.beam(pt(123.8, 0, 0), pt(123.8, 0, z - 0.46), 0.67, 0.67, post, 10)
-    # Handrails end in horizontal returns on the resting landing.
-    for t in (-0.4, 0.4):
-        for a, b in [(121.6, 122.24), (125.36, 126)]:
-            rail(m, pt(a, t, z), pt(b, t, z), post)
-    # Short covered connection to the south elevation of the second canteen.
     level = 5.37
-    landing([(106.4, 4.2), (114.8, 4.2), (114.8, 5.45), (106.4, 5.45)], north_top)
-    flight(5.45, 7.15, north_top, level, 4, True)
-    path = [(110.6, 7.15), (110.6, 11.2), (118.7, 17.6), (118.7, 21.6)]
-    for (s, t), (u, v) in zip(path, path[1:]):
-        landing([(s - 4.2, t), (s + 4.2, t), (u + 4.2, v), (u - 4.2, v)], level)
-    for s, t in path[1:-1]:
-        m.beam(pt(s, t, 0.02), pt(s, t, level - 0.5), 0.49, 0.49, post, 10)
+    landing(
+        m,
+        deck,
+        (northXY(106.4, 4.2), northXY(106.4, 5.45)),
+        (northXY(114.8, 4.2), northXY(114.8, 5.45)),
+        north_top,
+    )
+    flight(m, deck, side, 5.45, 7.15, north_top, level, 4, 4.2)
+
+    # Turn around the inside corner. End the landing on the actual facade
+    # plane instead of extending a square end beyond the corner of the building.
+    def facade(u, v):
+        x, y = xy(u, v, -0.435)
+        return x - 290.02, y + 564.05
+
+    edges = [
+        (northXY(106.4, 7.15), northXY(114.8, 7.15)),
+        (northXY(106.4, 12.72), northXY(114.8, 9.3)),
+        (northXY(116.95, 18.5), northXY(123.1, 14.74)),
+        (facade(19.42, -2.4), facade(13.35, -2.4)),
+    ]
+    for (a, b), (c, d) in zip(edges, edges[1:]):
+        landing(m, deck, (a, c), (b, d), level)
+        for f in (0.25, 0.5, 0.75):
+            u, v = mix(a, c, f), mix(b, d, f)
+            m.beam((*u, level), (*v, level), 0.014, 0.014, "969589", 4)
+    for a, b in edges[1:3]:
+        for f in (0.2, 0.8):
+            p = mix(a, b, f)
+            m.beam((*p, 0.02), (*p, level - 0.47), 0.4, 0.4, post, 10)
     # The last few metres meet the recessed glazed bay of the dining hall.
     B = m.frame(-290.02, 564.05, -0.435)
+    B(16.385, -2.26, level - 0.35, 6.07, 0.32, 0.35, post)
+    B(17.04, -2.42, level, 3.26, 0.36, 0.027, "868e89")
     B(17.04, -2.18, level, 3.0, 0.2, 3.26, "2c4449")
     for u in (-1.44, 0, 1.44):
         B(17.04 + u, -2.33, level, 0.09, 0.14, 3.28, post)
@@ -341,16 +444,30 @@ def stairs(m, deck):
     for u in (-0.15, 0.15):
         B(17.04 + u, -2.46, level + 0.85, 0.042, 0.08, 0.67, white)
     B(17.04, -2.56, level + 3.29, 3.38, 1.26, 0.115, steel)
-    for t in [3.6, 7.5, 11.4, 15.3]:
-        for v in [104.1, 115.1]:
-            m.beam(pt(v, t, 0), pt(v, t, 9.72), 0.127, 0.127, steel, 8)
-        m.beam(pt(103.4, t, 9.72), pt(115.8, t, 9.72), 0.147, 0.147, steel, 4)
+
+    # The canopy bears on the outside of the walkway. No posts through
+    # the turn. The centre of the last bay remains clear up to the doors.
+    def roof(t):
+        return 9.92 - 0.035 * (t - 3.5)
+
+    for t in [4.68, 8.52, 12.35, 15.32]:
+        for s in ([104.1, 115.6] if t <= 8.52 else [104.1]):
+            m.beam(pt(s, t, 0.02), pt(s, t, roof(t) - 0.13), 0.133, 0.133, steel, 8)
+        m.beam(pt(103.4, t, roof(t) - 0.19), pt(115.82, t, roof(t) - 0.19), 0.121, 0.121, steel, 6)
+    for s in [104.1, 115.6]:
+        m.beam(pt(s, 4.68, roof(4.68) - 0.31), pt(s, 15.45, roof(15.45) - 0.31), 0.125, 0.125, steel, 6)
+    m.beam(pt(115.6, 8.52, 7.85), pt(115.6, 11.58, roof(11.58) - 0.31), 0.088, 0.088, steel, 6)
     for j in range(12):
         u = 103.4 + j * 1.035
+        v = u + 1.035
+        for dz, c in [(0, "394f56"), (-0.117, "9ba59f")]:
+            m.quad(*[pt(s, t, roof(t) + dz) for s, t in [(u, 3.5), (v, 3.5), (v, 15.6), (u, 15.6)]], c)
+        m.beam(pt(u, 3.5, roof(3.5)), pt(u, 15.6, roof(15.6)), 0.032, 0.032, "6e8487", 5)
+    corners = [(103.4, 3.5), (115.82, 3.5), (115.82, 15.6), (103.4, 15.6)]
+    for (s, t), (u, v) in zip(corners, corners[1:] + corners[:1]):
         m.quad(
-            pt(u, 3.5, 9.91), pt(u + 1.035, 3.5, 9.91), pt(u + 1.035, 15.6, 9.74), pt(u, 15.6, 9.74), "394f56"
+            pt(s, t, roof(t)), pt(s, t, roof(t) - 0.28), pt(u, v, roof(v) - 0.28), pt(u, v, roof(v)), "c3c8c0"
         )
-        m.beam(pt(u, 3.5, 9.91), pt(u, 15.6, 9.74), 0.032, 0.032, "6e8487", 5)
 
 
 def bridges():
@@ -366,5 +483,7 @@ def bridges():
         ("北天桥二饭口", northXY, north_foot),
     ]:
         tags[key] = [*xy0(s, 0), 1.8]
+    tags["北天桥梯道"] = [*northXY(123.8, 0), 4.55]
+    tags["北天桥二饭连廊"] = [*northXY(115, 14), 6.8]
     tags["南天桥桥下"] = [-302, 149, 1]
     tags["北天桥桥下"] = [-224, 514, 1]

@@ -4,19 +4,35 @@ from terrain import *
 from bridges import northXY, north_foot, north_start, southXY
 
 
-# The short zebra crossings stop at the two sides of the ring road.
-# Distances are along the respective campus streets, from the junction.
+# Cross only the campus roads. The north-west zebra is on the stem of
+# the T by the canteen, not across the through street or the ring road.
 def entrances():
-    for index, distance in ((7, 22), (9, 24)):
+    for index, distance in ((7, -22), (9, 24), (14, -20), (6, (-79, 462))):
         street, w = roads[index]
-        s = distance if index == 9 else street.length - distance
+        if isinstance(distance, tuple):
+            s = street.project(Point(distance))
+        else:
+            s = distance if distance > 0 else street.length + distance
         x, y = street.interpolate(s).coords[0]
         X, Y = street.interpolate(s + 0.5).coords[0]
         yield x, y, atan2(Y - y, X - x), w
 
 
+def plaza_exit():
+    # Only lower the kerb on the canteen side of the through street.
+    g, w = roads[7]
+    q = g.project(Point(-348, 559))
+    x, y = g.interpolate(q).coords[0]
+    u, v = g.interpolate(q + 0.5).coords[0]
+    return x, y, atan2(v - y, u - x), w
+
+
 def kerb_cuts():
-    return join(rect(x, y, 5.4, w + 4.8, a) for x, y, a, w in entrances())
+    cuts = [rect(x, y, 5.4, w + 4.8, a) for x, y, a, w in entrances()]
+    x, y, a, w = plaza_exit()
+    u, v = xy(0, w * 0.5 + 1.1, a)
+    cuts.append(rect(x + u, y + v, 5.4, 2.6, a))
+    return join(cuts)
 
 
 def paving():
@@ -57,8 +73,13 @@ def paving():
         walk(6.4, west, (-369, 196), (-383, 198), (-400, 188), (-405, 180)),
         walk(5.4, (-363, 201), (-354, 211), (-346, 223), (-344, 231)),
         walk(5.4, (-369, 214), (-384, 229), (-389, 240)),
-        walk(6.8, courts, (-321, 549), (-342, 557), (-357, 558)),
-        walk(6.6, tennis, (-129, 483), (-108, 474), (-99, 466)),
+        walk(7.9, courts, (-321, 549), (-342, 557), (-353, 559)),
+        # Follow both sidewalks around the second canteen junction.
+        walk(5.2, (-340, 584), (-351, 570), (-357, 565), (-367, 564.5), (-390, 564.5)),
+        walk(5.1, (-372, 544), (-369, 549), (-374, 551.4), (-390, 551.4)),
+        walk(7.2, tennis, (-129, 486), (-109, 478), (-94, 474), (-84, 467), (-79, 462)),
+        walk(5.1, (-91, 461), (-83, 470), (-71, 480), (-55, 488)),
+        walk(4.8, (-85, 444), (-74, 458), (-64, 466), (-53, 472)),
         walk(4.8, (-146, 489), (-156, 482), (-182, 481), (-202, 482), (-209, 470)),
         walk(5.2, (-162, 482), (-129, 482), (-104, 475)),
         walk(5.4, (-267, 157), (-252, 153), (-228, 148), (-218, 162), (-210, 177)),
@@ -67,6 +88,10 @@ def paving():
     ]
     # Broad paved strips parallel to the two feeder roads, with gaps only at
     # kerb drops. They continue underneath the high part of the south span.
+    for i, center, half in [(7, (-352, 559), 35), (6, (-79, 462), 30)]:
+        g, w = roads[i]
+        q = g.project(Point(center))
+        paths.append(line(substring(g, q - half, q + half), w + 8.6))
     for i, length in ((7, 109), (9, 105)):
         g, w = roads[i]
         seg = substring(g, 0, length) if i == 9 else substring(g, g.length - length, g.length)
@@ -78,20 +103,26 @@ def paving():
 
 
 def dropped_kerbs(m):
-    for x, y, a, w in entrances():
+    slope = Mesh("street/天桥坡口")
+    for x, y, a, w in [*entrances(), plaza_exit()]:
         B = m.frame(x, y, a)
+        single = (x, y, a, w) == plaza_exit()
         # A single crossing over the side street only. Follow the actual
         # kerb where the feeder road starts to flare at the junction.
-        for j in range(-4, 5):
-            B(0, j * 0.94, 0.007, 4.13, 0.44, 0.012, "ebe8d8")
-        for side in (-1, 1):
+        if not single:
+            for j in range(-4, 5):
+                B(0, j * (w - 0.9) / 8, 0.034, 4.13, 0.44, 0.012, "ebe8d8")
+            if y > 400:
+                for side in (-1, 1):
+                    B(side * 3.12, -side * w * 0.25, 0.032, 0.25, w * 0.48, 0.014, "efece1")
+        for side in ([1] if single else [-1, 1]):
 
             def point(u, v, z=0):
                 X, Y = xy(u, side * (w / 2 + v), a)
                 return (x + X, y + Y, z)
 
             for u, v in [(-2.7, -2), (-2, 2), (2, 2.7)]:
-                m.quad(
+                slope.quad(
                     point(u, -0.13, 0.185 if u == -2.7 else 0.004),
                     point(v, -0.13, 0.185 if v == 2.7 else 0.004),
                     point(v, 2.4, 0.191),
@@ -119,6 +150,7 @@ def approaches():
 
     court_plants.append((-210.6, 119.5, 0.55, 3.15, 1))
     dropped_kerbs(m)
+    north_edges(m, clean)
     for fn, s, d in [
         (southXY, 0, -1),
         (southXY, 139.78, 1),
@@ -158,3 +190,68 @@ def approaches():
                     0.163,
                     "999990",
                 )
+
+
+def north_edges(m, clean):
+    # The brick apron fans into the pale court path. Cut the joints at the
+    # plaza outline, without crossing the entrance to the stair flights.
+    plaza = clean.intersection(P([northXY(s, t) for s, t in [(133, -4), (183, -4), (183, 16), (133, 16)]]))
+    m.skin(plaza, 0.202, "bfad9b")
+    for a, b in [((s, -4), (s, 16)) for s in range(133, 184, 3)] + [
+        ((133, t), (183, t)) for t in range(-4, 17, 3)
+    ]:
+        m.skin(line(L([northXY(*a), northXY(*b)]), 0.049).intersection(plaza), 0.207, "9d8d7e")
+    # A green see-through fence follows the east verge. Leave the west
+    # footway clear under the paired columns. The hydrant is at the kerb.
+    for a, b in [(37, 48), (86, 99)]:
+        apron = P([northXY(s, t) for s, t in [(a, -6), (a, 6), (b, 6), (b, -6)]])
+        ground_keep.append(apron)
+        if a > 80:
+            m.skin(apron, 0.153, "b29a87", 0.014)
+            for s in np.arange(86, 99, 1.25):
+                m.skin(line(L([northXY(s, t) for t in [-6, 6]]), 0.034), 0.159, "967969")
+    g, w = roads[5]
+    q = g.project(Point(northXY(67, 0)))
+    edge = substring(g, q - 24, q + 25).offset_curve(-w / 2 - 4.5)
+
+    def pt(u, z):
+        return (*edge.interpolate(u).coords[0], z)
+
+    green = "287860"
+    n = ceil(edge.length / 2.8)
+    for i in range(n):
+        a, b = edge.length * i / n, edge.length * (i + 1) / n
+        m.beam(pt(a, 0.02), pt(a, 1.43), 0.057, 0.057, green, 6)
+        for z in [0.28, 1.14, 1.34]:
+            m.beam(pt(a, z), pt(b, z), 0.022, 0.022, green, 5)
+        for u in np.linspace(a, b, 12)[1:-1]:
+            m.beam(pt(u, 0.22), pt(u, 1.37), 0.011, 0.011, green, 4)
+    m.beam(pt(edge.length, 0.02), pt(edge.length, 1.43), 0.057, 0.057, green, 6)
+    # The white low hoops separate the narrow outer lane on the west.
+    rail = substring(g, q - 24, q + 24).offset_curve(w / 2 - 2.95)
+
+    def hoop(u, z):
+        return (*rail.interpolate(u).coords[0], z)
+
+    n = ceil(rail.length / 2.7)
+    for i in range(n):
+        a, b = rail.length * i / n, rail.length * (i + 1) / n
+        m.beam(hoop(a, 0), hoop(a, 0.79), 0.049, 0.049, "e5e7de", 6)
+        for z in (0.15, 0.56):
+            m.beam(hoop(a, z), hoop(b, z), 0.03, 0.03, "d6dcd6", 5)
+        for k in range(6):
+            u = a + (b - a) * (k + 0.5) / 6
+            m.pipe(
+                [
+                    hoop(u + dx, z)
+                    for dx, z in [(-0.16, 0.15), (-0.16, 0.60), (0, 0.72), (0.16, 0.6), (0.16, 0.15)]
+                ],
+                0.017,
+                "edf0e9",
+                4,
+            )
+    m.beam(hoop(rail.length, 0), hoop(rail.length, 0.79), 0.049, 0.049, "e5e7de", 6)
+    x, y = northXY(81.4, -1.1)
+    for z, h, r in [(0, 0.25, 0.16), (0.25, 0.58, 0.102), (0.83, 0.08, 0.159), (0.91, 0.08, 0.083)]:
+        m.beam((x, y, z), (x, y, z + h), r, r, "ae3829", 9)
+    m.beam((x, y - 0.22, 0.65), (x, y + 0.22, 0.65), 0.083, 0.083, "982c24", 8)
