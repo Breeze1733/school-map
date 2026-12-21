@@ -17,9 +17,11 @@ def mark(label, x, y, h):
 
 
 def source_road():
-    from bridges import south, northXY
+    from bridges import bridge_axes
+    from bridgeheads import kerb_cuts
 
-    bridgeAxes = sh.union_all([L(south), L([northXY(0, 0), northXY(122, 0)])])
+    bridgeAxes = bridge_axes()
+    drops = kerb_cuts()
     from roadside import crossing_sites, mark_crossings, teaching_light
 
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
@@ -29,8 +31,8 @@ def source_road():
     m.skin(landscape, 0.012, "7ca760")
     m.skin(water, -0.181, "318697")
     m.skin(water.buffer(0.44).difference(water), 0.17, "c6bbb0", -0.23, "9b9485")
-    m.skin(border.difference(drive), 0.13, "c4c0af", -0.11)
-    m.skin(drive.buffer(0.22).difference(drive), 0.153, chalk, 0.116)
+    m.skin(border.difference(drive).difference(drops), 0.13, "c4c0af", -0.11)
+    m.skin(drive.buffer(0.22).difference(drive).difference(drops), 0.153, chalk, 0.116)
     m.skin(drive, -0.012, "646e73")
     m.skin(line(promenade, 5.27), 0.134, "b3886b", -0.09)
     for side in (-2.4, 2.4):
@@ -56,10 +58,19 @@ def source_road():
             m.skin(p, 0.185, sand, -0.04)
             m.skin(p.buffer(-0.23), 0.46, "507633", 0.17)
         for side in (-1, 1):
-            m.skin(line(g.offset_curve(side * (w * 0.5 - 0.39)).difference(avoid), 0.134), 0.015, "edead7")
+            m.skin(
+                line(g.offset_curve(side * (w * 0.5 - 0.39)).difference(avoid).difference(drops), 0.134),
+                0.015,
+                "edead7",
+            )
         for q in np.arange(0, g.length - 3, 8):
             a = substring(g, q, min(q + (5.91 if i == 14 else 3.68), g.length))
-            if a.intersects(avoid) or a.intersects(stripes) or (i == 3 and abs(q - 476) < 61):
+            if (
+                a.intersects(avoid)
+                or a.intersects(drops)
+                or a.intersects(stripes)
+                or (i == 3 and abs(q - 476) < 61)
+            ):
                 continue
             for off in [-w * 0.294, w * 0.294] if w >= 14 else [0]:
                 m.skin(line(a.offset_curve(off) if off else a, 0.126), 0.022, "f3ebd9" if off else "edcb78")
@@ -69,7 +80,7 @@ def source_road():
             B = m.frame(x, y, atan2(v - y, u - x))
             a = w / 2 + 1.36
             lamp = Point(x + (y - v) * a, y + (u - x) * a)
-            if drive.contains(lamp) or lamp.distance(bridgeAxes) < 6.8:
+            if drive.contains(lamp) or lamp.distance(bridgeAxes) < 6.8 or drops.intersects(lamp):
                 continue
             if i == 14:
                 continue

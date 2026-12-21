@@ -149,7 +149,7 @@ function addGround(){
 function surfaces(city){
  const material=new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})
  material.shadowSide=T.DoubleSide
- material.customProgramCacheKey=()=>city?'regional-v2':'campus-v6'
+ material.customProgramCacheKey=()=>city?'regional-v2':'campus-v7'
  material.onBeforeCompile=shader=>{
   shader.uniforms.uBase={value:terrain}
   shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=position;vWall=kind;')
@@ -172,15 +172,15 @@ function surfaces(city){
     float shade=clamp(.69+.33*smoothstep(.1,3.4,vSite.z),.64,1.);
     diffuseColor.rgb*=mix(shade,1.,smoothstep(45.,88.,rangeM));
    }
-   if(vWall>11.5){
+   if(vWall>11.5&&vWall<12.5){
      diffuseColor.rgb=vec3(.92,.89,.79);
      totalEmissiveRadiance+=vec3(.76,.69,.56);
-   }else if(vWall>10.5){
+   }else if(vWall>10.5&&vWall<11.5){
      // Fine chain-link viewed on the plane of each fence bay, including the curved ends.
      vec2 q=vec2(along+vSite.z,along-vSite.z)*7.8;
      vec2 d=abs(fract(q)-.5)/max(fwidth(q),vec2(.0001));
      if(rangeM>56.||min(d.x,d.y)>.35*(1.-smoothstep(25.,56.,rangeM)))discard;
-   }else if(vWall>9.5){
+   }else if(vWall>9.5&&vWall<10.5){
      vec2 uv=vSite.xy;
      float n=fract(sin(dot(floor((uv+vec2(.66,-.41)*vSite.z)*76.),vec2(12.81,74.7)))*8732.);
      uv+=vec2(vSite.z*.86,-vSite.z*.63);
@@ -188,7 +188,17 @@ function surfaces(city){
      diffuseColor.rgb*=.97+.11*bed+.62*(n-.5)*(1.-smoothstep(7.,42.,rangeM));
    }else if(vWall>8.5 && abs(normalWorld.z)>.75){
      vec2 uv=vSite.xy;
-     if(uv.y<98.)uv=mat2(.853,.522,-.522,.853)*uv;
+     if(vWall>12.5){
+       // Chainage and lateral offset, using the fitted south arc or north approach.
+       if(uv.y<300.){
+         vec2 radial=uv-vec2(32.851,759.633);
+         uv=vec2(691.367*atan(-radial.x,-radial.y),length(radial)-691.367);
+       }else{
+         vec2 d=uv-vec2(-166.5,504.5);
+         float s=dot(d,vec2(-.94095,.33854));
+         uv=vec2(s,dot(d,vec2(.33854,.94095))+10.8-7.6*smoothstep(0.,50.2,34.-s));
+       }
+     }else if(uv.y<98.)uv=mat2(.853,.522,-.522,.853)*uv;
      uv/=vec2(.82,.56);
      vec2 ds=abs(fract(uv+.5)-.5);
      vec2 fw=max(fwidth(uv),vec2(.0001));
@@ -220,8 +230,12 @@ function surfaces(city){
      diffuseColor.rgb+=vec3(.046,.04,.035)*joint.y*(1.-smoothstep(.19,.62,fw.y));
     }else if(vWall>4.5&&vWall<5.5){
      vec2 meshUV=vec2((vSite.x-vSite.y*.17)*11.5,vSite.z*5.);
-     vec2 d=abs(fract(meshUV+.5)-.5)/max(fwidth(meshUV),vec2(.001));
-     if(min(d.x,d.y)>.48||length(vViewPosition)>23.)discard;
+     // Fade each direction separately at grazing angles. Subpixel wires
+     // otherwise fill the whole bay with opaque fragments.
+     vec2 fw=max(fwidth(meshUV),vec2(.001));
+     vec2 width=min(vec2(.042)+fw*.23,vec2(.115))*(1.-smoothstep(.24,.64,fw));
+     vec2 d=abs(fract(meshUV+.5)-.5);
+     if(all(greaterThanEqual(d,width))||rangeM>36.)discard;
     }else if(vWall>3.5&&vWall<4.5){
      vec3 q=vSite*vec3(1.,1.,1.8);
      float grain=fract(sin(dot(floor(q*91.),vec3(3.71,9.17,1.58)))*9137.);
@@ -359,6 +373,9 @@ async function loadMesh(file,city){
    }
    g.setIndex(new T.BufferAttribute(index,1))
   }
+  if(name==='deck/南天桥'||name==='deck/北天桥'){
+   for(let j=0;j<n;j++)if(kind[j]===9)kind[j]=13
+  }
   g.setAttribute('position',new T.BufferAttribute(posAttr,3));g.setAttribute('color',new T.BufferAttribute(colors,3,true))
   if(meta.sprays?.[name]){
    const uv=new Float32Array(n*2).fill(.5)
@@ -402,6 +419,9 @@ async function loadMesh(file,city){
 function makePlaces(tags){
  const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z),kind,rank,alias})
  const services={
+  '南天桥体育馆口':'南桥东口 体育馆桥头 南天桥东侧','南天桥生活区口':'南桥西口 一饭桥头 南天桥西侧',
+  '北天桥网球场口':'北桥东口 网球场桥头 北天桥东侧','北天桥二饭口':'北桥西口 二饭桥头 北天桥西侧 北天桥台阶',
+  '南天桥桥下':'南桥桥下 中环东路南段','北天桥桥下':'北桥桥下 中环东路北段',
   'A4 北阶':'教学主楼北门 北台阶 A4北门','A4 南门平台':'教学主楼南门 南广场 A4正门','A4 西翼':'教学主楼弧形西翼 A4西侧',
   'A4 与 A5 连廊':'A4A5连廊 教学楼连廊','韵湖弧岸':'韵湖北岸 韵湖转角','A4 内庭':'教学主楼天井 A4中庭',
   '韵湖折桥':'韵湖曲桥 韵湖景观桥 A2 折桥','韵湖西岸台阶':'韵湖亲水平台 韵湖台阶','图书馆正门':'大学城图书馆入口 图书馆门厅',
@@ -523,8 +543,8 @@ function walk(){
   const focus=hit&&hit.distanceTo(pos)<pos.z*3?hit:pos.clone()
   if(hypot(focus.x+292,focus.y-150)<45){
    pos.set(-299.96,153.62,8);yaw=2.064;gaze=-.042
-  }else if(hypot(focus.x+230,focus.y-527)<42){
-   pos.set(-229.54,527.18,8);yaw=-1.225;gaze=-.036
+  }else if(hypot(focus.x+233,focus.y-517)<42){
+   pos.set(-233.2,517.02,8);yaw=-1.225;gaze=-.036
   }else if((!selected&&pos.distanceTo(V(333,-353,284))<3)||hypot(focus.x+70,focus.y-39)<48){
    pos.set(32,-24,4);yaw=-1.017;gaze=.112
   }else if(hypot(focus.x-305,focus.y+187)<45){
@@ -798,8 +818,14 @@ function visit(t){
  selected=t;$('#results').hidden=true;$('input').value=t.name;$('input').blur()
  if(t.name==='广州大学城'){overview();return}
  if(t.name==='南门'){go(V(320.3,-196.49,5.49),-1.022,-.143);return}
- if(t.name==='南天桥'){go(V(-264,219,45),-2.698,-.454);return}
- if(t.name==='北天桥'){go(V(-258,453,48),.367,-.486);return}
+ if(t.name==='南天桥体育馆口'){go(V(-220.8,116.6,2.25),-1.16039,0.08832);return}
+ if(t.name==='南天桥生活区口'){go(V(-363.8,193.7,2.25),2.15611,0.08637);return}
+ if(t.name==='北天桥网球场口'){go(V(-143.2,491.6,2.17),-1.23529,0.06699);return}
+ if(t.name==='北天桥二饭口'){go(V(-305,543.3,2.1),1.93772,0.14832);return}
+ if(t.name==='南天桥桥下'){go(V(-293.62,123,2.16),0.0558,0.09064);return}
+ if(t.name==='北天桥桥下'){go(V(-234.7,491,2.1),0.06529,0.10326);return}
+ if(t.name==='南天桥'){go(V(-264,200,32),-2.59222,-0.45347);return}
+ if(t.name==='北天桥'){go(V(-250,465,34),0.31597,-0.49027);return}
  if(t.name==='博学广场'){go(V(1,355,11),3.1225,-.057);return}
  if(t.name==='医保中心'){go(V(-256,650,3),.464,.12);return}
  if(t.name==='C8 宿舍'){go(V(-526,385,2.04),3.14159,.238);return}

@@ -2,6 +2,8 @@
 
 from terrain import *
 from yunlake import deck as yun_bridge
+from bridges import bridge_axes
+from bridgeheads import paving as bridge_aprons
 from collections import Counter
 import cv2
 from shapely.geometry import shape as decode
@@ -235,7 +237,11 @@ for a in landscape.geoms if hasattr(landscape, "geoms") else [landscape]:
     paintland(a, "8ead75")
 paintland(water, "4e9da8")
 paintland(yun_bridge, "c8c4b8")
+paintland(bridge_aprons(), "ccc4b9")
 paintland(drive, "838789")
+bridge_paths = bridge_axes()
+paintland(line(bridge_paths, 8.5), "788588")
+paintland(line(bridge_paths, 6.3), "d6d2c6")
 
 for i, g, t in ways:
     if "name" not in t or "highway" not in t or len(g) < 2 or len(t["name"]) < 3:

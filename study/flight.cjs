@@ -36,6 +36,10 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  assert((await alt())<6)
  await p.keyboard.press('g')
  for(const [query,place] of [
+  ['体育馆桥头','南天桥体育馆口'],
+  ['一饭桥头','南天桥生活区口'],
+  ['网球场桥头','北天桥网球场口'],
+  ['二饭桥头','北天桥二饭口'],
   ['A4北门','A4 北阶'],
   ['教学主楼天井','A4 内庭'],
   ['A4A5连廊','A4 与 A5 连廊'],

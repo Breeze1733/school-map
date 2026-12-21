@@ -352,7 +352,7 @@ def second(m):
     for j in range(3):
         for k in range(3):
             B(18.22 + j * 0.44, -1.69, 13.45 + k * 0.51, 0.25, 0.16, 0.24, steel)
-    for u in [-21.8, 16.8]:
+    for u in [-21.8, 9.4]:
         B(u, -11.03, 0.24, 3.86, 1.77, 0.25, "b8aca0")
         B(u, -11.03, 0.51, 3.71, 1.53, 0.72, "527635")
         from wings import court_plants

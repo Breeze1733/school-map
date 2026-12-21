@@ -19,6 +19,23 @@
 | 体育馆、泳池与酒店 | [大学城游泳馆通知](https://www2.scut.edu.cn/scutnxq/2026/0507/c8564a626204/page.htm)、下方泳池实拍、Esri World Imagery | 体育馆四面采光带跟随曲面。东池按地面实拍保持露天，西池亮色覆盖面按分段棚顶重建。网球场仅为东北两片加棚。中心酒店西侧一对球场和水池依据影像相对位置布置。遮盖是否常设、材质、净高和池宽仍待核准。 |
 | 商店、取件点和学习空间 | 新生通关指南、[校区物业服务指引](https://www2.scut.edu.cn/scutnxq/xqwyfwyz/list.htm) | 一饭对面超市按三层、砖墙、格栅和竖向店招建模。仁厚里休闲空间补临湖店招与室外桌椅。打印、快递、尚学空间及物业服务用楼栋别名检索，未推断室内门牌或实时营业情况。 |
 
+### 南北天桥和中环东路
+
+[管委会教学区全景原图](https://www2.scut.edu.cn/_upload/article/images/7b/78/dfbee3a9420dad73b358384c4bae/518c310e-0297-4a5f-be1b-ee18eff83314.png)左下可以看到南桥、桥下道路和体育馆旁的落地点。[校方交通安全提示的附图](https://www2.scut.edu.cn/scutnxq/2025/1006/c8564a604296/page.htm)帮助辨认两侧校道、网球场和饭堂。桥缘和梯道还参照了[广州市规划公示图](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf)。图纸和实景走向有冲突时，优先采用多期影像中稳定可见的轮廓。
+
+下表链接到 Esri World Imagery Wayback 的局部影像。拍摄日期取自 30 cm 图层的 SRC_DATE 字段。影像发布日、卫星拍摄日和施工完成日各有不同。源影像只用于核对，没有打包进地图。
+
+| 拍摄日 | 南桥 | 北桥 | 核对内容 |
+| --- | --- | --- | --- |
+| [2022-10-21](https://www.arcgis.com/home/item.html?id=356472a9dc3942a28c6c0ad2294d0751) | [桥跨与校道](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227630/427291) | [桥面](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227625/427292)、[球场侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/19/227625/427291) | 南桥两侧支路上的过街线。北桥外露的红色桥面及靠篮球场一侧的直段。 |
+| [2025-03-25](https://www.arcgis.com/home/item.html?id=b98f2696e07a47f19695e3c57eded357) | [生活区](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227630/427290)、[体育馆侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227631/427292) | [二饭侧](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227625/427291)、[跨路顶棚](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227625/427292)、[东侧引道](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/12718/19/227626/427293) | 南桥弧形长棚与两侧铺地。北桥有深色顶棚，露天引道呈浅灰色，东端向网球场北侧弯入。 |
+
+- 南桥沿用图元 61947 至 61950 的桥缘控制点，调整光伏板端面、檐口、桥下支承和两端接坡。体育馆一侧的铺地分向南坪和篮球场，西侧沿生活区弯道展开。过街线只设在两条校内支路上。
+- 北桥沿中环东路中央分隔带、篮球场北边线和网球场北边线校准。图元 58462 至 58485 给出了早期折梯和棚缘，影像显示东端连续缓弯，西端沿球场顺向落地。调整了桥轴，保留图纸里的梯道分幅和通向二饭的支路。二饭一侧的转角、平台与门厅接法属于推断。
+- 两期影像标注的源分辨率分别为 0.31 米和 0.5 米，平面精度字段分别为 5 米和 8.47 米。没有找到能看清北桥梯级的近地照片。桥高、各段坡度、梯级数、栏杆和桥墩截面、铺装及路缘细节采用估算，步行采样仅检验模型内部衔接。
+
+`study/walkcheck.py` 沿南、北主桥分别采样 697 点和 654 点，另查两侧楼梯、中间推车槽、二饭平台和四处桥头。南桥两条支路的过街口各查三条步行线，每条 120 点，相邻采样最大高差为 0.10 米。测试还检查导出模型中距路面基准 4.90 米以下的桥梁构件是否侵入车道。此项只用于检出建模穿插，不能作为车辆限高依据。
+
 ### 跑道与步行检查
 
 两座体育场分别以直段两端的圆心连线定向。下列横向偏差为模型分道线与选取的图纸线段端点之间的最大横向距离，只反映对图结果。跑道翻修、图纸原始误差和地理配准误差均未计入。
@@ -75,7 +92,7 @@
 
 - 剧场旧中心约为 (149, 413.1)。对照 39839 至 39844 六段圆弧得到新中心 (153.44, 401.26)，移动约 12.65 米。该数值表示两个模型中心的间距。内外半径约 10.03 和 14.51 米。草坪参考 39906、39912 至 39915，横向铺装参考 39874 至 39903。
 - 从草坪向 251°、341° 两条过道和 300° 看台采样，角度从当地坐标正东逆时针计算。`study/walkcheck.py` 检查高度连续性和通行状态。步行栅格间距为 0.5 米，重复采样不会增加原始精度。
-- 校道路侧分缝沿 32 条道路的偏移线铺设，并按车行道和建筑等边界裁切。过街线按 12 处位置分别向两岸预留树池间隙。每处沿过街方向从路缘到路缘取 37 个点，核查贴地高度与切换步行模式时的落脚空间。
+- 校道路侧分缝沿 32 条道路的偏移线铺设，并按车行道和建筑等边界裁切。除南桥两处支路坡口外，过街线按 12 处位置分别向两岸预留树池间隙。每处沿过街方向从路缘到路缘取 37 个点，核查贴地高度与切换步行模式时的落脚空间。
 - 西侧八组坡线取 44348、45494、44359、44349、44377、44381、44388、44601 及各自相邻的坡线，东侧两组取 43619 与 43615 及相邻坡线。配对编号和估计高度见 `relief.py` 的 `BANKS`。坡面、树木根部与步行高度共用网格。
 - 学院名称另核对了[环境与能源学院](https://www2.scut.edu.cn/cese/)和[软件学院](https://www2.scut.edu.cn/sse/lxwm/list.htm)的公开地址。照片与图纸年代不同，不能确认每一处改造后的现状。
 

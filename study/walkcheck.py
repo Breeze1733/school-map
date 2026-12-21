@@ -37,10 +37,20 @@ def nflight(pts):
 
 ok = [
     samples("south", [southXY(s, 0) for s in np.arange(0.25, 139.6, 0.2)]),
-    samples("north", [northXY(s, 0) for s in np.arange(0.25, 121.5, 0.2)]),
-    samples("east", nflight([(28.3, 0), (28.3, -16.52), (25.9, -22.8)])),
-    samples("west", nflight([(117.7, 0), (117.7, -14.8), (132.3, -14.8)])),
+    samples("north", [northXY(s, 0) for s in np.arange(north_start + 0.25, north_end, 0.2)]),
+    samples("canteen", nflight([(110.6, 0), (110.6, 11.2), (118.7, 17.6), (118.7, 21)])),
 ]
+# Test both stair lanes, the bicycle channel and both curb approaches.
+for t in (-2.1, 0, 2.1):
+    ok.append(samples("west", nflight([(114, t), (121.6, t), (126, t), (north_foot - 0.2, t)])))
+    for xy0, start, end in [(southXY, 0, 139.78), (northXY, north_start, north_foot)]:
+        for s, d in [(start, 1), (end, -1)]:
+            route = [xy0(s + d * u, t) for u in np.arange(-4.0, 4.1, 0.125)]
+            px = np.rint(np.array(route) * [2, -2] + [1800, 2070]).astype(int)
+            g = field[px[:, 1], px[:, 0]]
+            assert g[0, 1] == 0 and g[-1, 1] == 24, (s, t, g[0], g[-1])
+            assert not np.isin(g[:, 1], [98, 255]).any()
+            assert np.max(np.abs(np.diff(g[:, 2].astype(float)))) <= 10
 ok.append(samples("E1", [(161.5, y) for y in np.arange(795.88, 806.2, 0.126)]))
 ok.append(samples("store", [(-386.45, y) for y in np.arange(530.05, 520.53, -0.12)]))
 ok.append(samples("B2", [xy(372, -62.41 + v, A) for v in np.arange(7.12, 2.6, -0.12)]))
@@ -142,6 +152,16 @@ for idx, x, y, a, w, d in crossing_sites():
     assert all(nav == 0 and z < 0.3 for nav, z in section), (idx, x, y, section)
     print("crossing", idx, round(x, 1), round(y, 1), len(section), "samples")
 
+from bridgeheads import entrances
+
+for x, y, a, w in entrances():
+    for lane in (-1.5, 0, 1.5):
+        offsets = [xy(lane, t, a) for t in np.arange(-w / 2 - 3, w / 2 + 3, 0.125)]
+        nav, z = np.array([ground_sample(x + u, y + v) for u, v in offsets]).T
+        print("Bridge crossing", round(x), lane, len(z), z.min(), z.max(), np.abs(np.diff(z)).max())
+        assert (nav == 0).all() and min(z[0], z[-1]) >= 0.15 and z[len(z) // 2] < 0.05
+        assert np.abs(np.diff(z)).max() < 0.12
+
 # Follow the new bridge through both turns and across the west landing.
 from yunlake import centre, span, pits
 from library import HEIGHT, FRONT, REAR_ROOF, SKYLIGHT, PORTICO
@@ -180,6 +200,22 @@ for index, radius in [(36602, FRONT), (36798, REAR_ROOF), (36857, SKYLIGHT[0]), 
     assert delta < 0.03
 with gzip.open("web/campus.gz") as f:
     meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
+    # Check the final exported solids, including caps, braces and piers. No
+    # low projection may reach the carriageway in either direction.
+    verified = set()
+    for name, n, nf in meta["mesh"]:
+        if not name.startswith("viaduct/"):
+            f.seek(12 * n + 16 * nf, 1)
+            continue
+        xyz = np.frombuffer(f.read(12 * n), "<f4").reshape(-1, 3)
+        ids = np.frombuffer(f.read(16 * nf), "<u4").reshape(-1, 4)[:, :3]
+        tris = xyz[ids]
+        low = tris[tris[:, :, 2].min(axis=1) < 4.9, :, :2]
+        footprint = sh.convex_hull(sh.multipoints(low))
+        assert not sh.intersects(drive, footprint).any(), name
+        verified.add(name)
+    assert verified == {"viaduct/南天桥", "viaduct/北天桥"}
+    print("Both road crossings clear below 4.90 m in model")
 assert meta["tags"]["图书馆"][2] == HEIGHT == 40.1
 trees3d = np.array(
     [

@@ -247,6 +247,29 @@ def shrubbery():
                 P(-r, r),
                 rng.choice(["4a7039", "72953a", "437832", "69963a", "587f25"]),
             )
+    # Established median planting visible either side of the overpasses.
+    # Clip to the same openings as the carriageway mesh. Leave sight lines
+    # open across the feeder roads and below both decks.
+    road = roads[5][0]
+    junctions = join(
+        g.buffer(w / 2 + 4.8) for i, (g, w) in enumerate(roads) if i != 5 and road.distance(g) < 31
+    )
+    for point in [(-294, 151), (-233, 517)]:
+        q = road.project(Point(point))
+        for u in np.arange(-65, 65, 0.93):
+            if abs(u) < 4.9:
+                continue
+            for off in (-0.93, 0.06, 0.96):
+                x, y = road.interpolate(q + u).coords[0]
+                X, Y = road.interpolate(q + u + 0.25).coords[0]
+                x, y = x - 4 * (Y - y) * off, y + 4 * (X - x) * off
+                if junctions.distance(Point(x, y)) < 1.2:
+                    continue
+                m.inst(x, y, 0.435, 0.86 + 0.12 * sin(1.8 * u + off), u, 0.56 + 0.19 * cos(u + off))
+        for u in (-58, -43, -30, -15, 14, 26, 41, 57):
+            g = road.interpolate(q + u)
+            if junctions.distance(g) > 4:
+                layers3["trees/1"].inst(g.x, g.y, 0.41, 2.96 + 0.47 * cos(u), u, 3.63)
     mask = join([drive.buffer(0.27), water, *blocks])
     sh.prepare(mask)
     keep = join(ground_keep)

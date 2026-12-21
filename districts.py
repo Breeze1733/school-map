@@ -1,7 +1,7 @@
 """Facade details and in-progress buildings in the 2026 campus guide."""
 
 from terrain import *
-from bridges import northXY
+from bridges import northXY, north_start
 
 light = "e4e1d8"
 gray = "979a98"
@@ -167,7 +167,7 @@ def works():
         ("centerEast", 5, 24, "一站式学生社区东栋（在建）"),
     ]:
         g = P(data[k]).buffer(-0.91, join_style=2)
-        g = g.difference(line(L([northXY(7, 0), northXY(-15, 0)]), 13))
+        g = g.difference(line(L([northXY(7, 0), northXY(north_start - 12, 0)]), 13))
         if n == 2:
             g = g.difference(rect(-147.7, 566.9, 22, 24, -0.36))
         m = Mesh("block/" + key)
