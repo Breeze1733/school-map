@@ -54,6 +54,15 @@ def concert(m):
         m.quad(at(a, 14.12), at(b, 14.12), at(b, 14.12, -0.47), at(a, 14.12, -0.47), "d49672")
     for z, r, c in [(14.11, 0, "975539"), (17.67, -4.2, "887b71")]:
         m.skin(P([at(i * tau / 74, z, r)[:2] for i in range(74)]), z, c)
+    # Narrow summit seam and transverse roof joints visible from above.
+    cap = P([at(i * tau / 74, 17.67, -4.25)[:2] for i in range(74)])
+    for v in np.arange(-12.5, 13, 0.89):
+        x, y = xy(0, v, radians(27))
+        m.skin(rect(-120 + x, -6 + y, 48, 0.048, radians(27)).intersection(cap), 17.689, "766960")
+    for u in np.arange(-21, 22, 2.5):
+        x, y = xy(u, 0, radians(27))
+        m.skin(rect(-120 + x, -6 + y, 0.058, 30, radians(27)).intersection(cap), 17.694, "746659")
+    m.skin(rect(-120, -6, 42, 0.39, radians(27)).intersection(cap), 17.77, "a7947e", 17.7)
     for i in (26, 38, 51):
         a = i * tau / 74
         u, v, z = at(a, 0, 0.2)
@@ -423,7 +432,7 @@ def library_back(m, a, b, D, h):
     for ang in np.linspace(a + 0.45, b - 0.45, 11):
         x, y = xy(D - 0.27, 0, radians(ang))
         m.beam((x, y, h + 0.39), (x, y, h + 5.45), 0.44, 0.44, ivory, 16)
-    band(D - 9.6, D + 2.28, h + 5.36, h + 5.98, "b0694e")
+    # The open roof grid and the curved coping are built together in library.roof.
 
 
 def north_approach():

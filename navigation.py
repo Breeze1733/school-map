@@ -1,6 +1,7 @@
 """Campus ground layer for feet and obstacle-aware landing; independent of the camera."""
 
 from terrain import *
+from library import PORTICO
 import cv2
 
 N = 3600
@@ -38,13 +39,19 @@ for j in range(28):
 fill(height, axial(rect(-59.84, 0, 1.82, 22)), 78)
 fill(height, axial(rect(-68.47, 0, 5.77, 22)), 122)
 fill(height, axial(rect(22.7, 0, 3.5, 11)), 47)
-for g in [L([(14, 255), (37, 255), (37, 244), (71, 244)]), L([(36, 25), (68, 46)])]:
-    fill(height, line(g, 6), 8)
-    fill(nav, line(g, 6), 0)
+short_bridge = line(L([(36, 25), (68, 46)]), 6)
+fill(height, short_bridge, 8)
+fill(nav, short_bridge, 0)
+# Reserve the exposed flights even where a canopy, landing or tree crown
+# projects over them. Keep obstacles at the four actual portico columns.
+flights = np.zeros_like(nav)
+fill(flights, axial(box(-69.2, -10.6, -51, 10.6)), 1)
+for column in PORTICO:
+    fill(flights, disk(*column, 0.63), 0)
 
 
 # Draw the elevated walk layer directly from the same triangles as the renderer.
-def surface_triangles(tris, deck):
+def surface_triangles(tris, deck, flight=False):
     for tri in tris:
         a, b, c = tri
         u = b - a
@@ -64,6 +71,8 @@ def surface_triangles(tris, deck):
         grid[mask] = np.maximum(grid[mask], np.rint((a[2] + U * u[2] + V * v[2])[mask] * 20))
         if deck:
             nav[J:M, I:K][mask] = 24
+        elif flight:
+            flights[J:M, I:K][mask] = 1
 
 
 for j in range(8):
@@ -80,7 +89,9 @@ for path in ["web/region.gz", "web/campus.gz"]:
             pts = np.frombuffer(fin.read(n * 12), "<f4").reshape((-1, 3))
             face = np.frombuffer(fin.read(f * 16), "<u4").reshape((-1, 4))[:, :3]
             if name.startswith(("deck/", "relief/")):
-                surface_triangles(pts[face], name.startswith("deck/"))
+                surface_triangles(
+                    pts[face], name.startswith("deck/"), name in {"relief/音乐厅南阶", "relief/韵湖西岸台阶"}
+                )
             if not name.startswith(("city/", "block/")):
                 continue
             xyz = pts[face]
@@ -96,6 +107,7 @@ for name, rows in meta["instances"].items():
     for x, y, z, w, a, b in rows:
         cv2.circle(walls, tuple(np.rint(coord(x, y)).astype(int)), 2, 0, -1)
 nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
+nav[(flights == 1) & (nav != 24)] = 0
 # Add indirect contact shade beneath the actual crowns. Do not change nav or deck height.
 foliage = np.zeros_like(nav)
 for name, rows in meta["instances"].items():

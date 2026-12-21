@@ -141,3 +141,51 @@ for idx, x, y, a, w, d in crossing_sites():
     section = [ground_sample(x + u, y + v) for u, v in offsets]
     assert all(nav == 0 and z < 0.3 for nav, z in section), (idx, x, y, section)
     print("crossing", idx, round(x, 1), round(y, 1), len(section), "samples")
+
+# Follow the new bridge through both turns and across the west landing.
+from yunlake import centre, span, pits
+from library import HEIGHT, FRONT, REAR_ROOF, SKYLIGHT, PORTICO
+import gzip
+import json
+
+for index in (40519, 40520, 40521, 40522, 40523, 38746):
+    assert L(points(index)).difference(span.boundary.buffer(0.015)).is_empty, index
+for offset in (-1.3, 0, 1.3):
+    path = centre.offset_curve(offset) if offset else centre
+    route = [path.interpolate(t).coords[0] for t in np.arange(0, path.length, 0.125)]
+    nav, z = np.array([ground_sample(*p) for p in route]).T
+    assert (nav == 24).all() and np.abs(np.diff(z)).max() < 0.15
+    print("Yun Lake bridge", offset, len(route), "samples")
+
+
+def check_stairs(label, route, minimum, maximum):
+    nav, z = np.array([ground_sample(*p) for p in route]).T
+    assert (nav == 0).all() and min(z) <= minimum and max(z) >= maximum, label
+    assert np.abs(np.diff(z)).max() < 0.5, label
+    print(label, len(route), "samples", round(min(z), 2), round(max(z), 2))
+
+
+for y in (165, 230, 345):
+    check_stairs(f"Yun Lake bank {y}", [(x, y) for x in np.arange(13.25, 17, 0.125)], 0.26, 0.59)
+for v in (-5.8, 0, 5.8):
+    check_stairs(f"Library {v}", [xy(-u, v, A) for u in np.arange(52, 69, 0.125)], 2, 6)
+a, b = points(36773)
+direction = atan2(a[1] - b[1], a[0] - b[0])
+offsets = [xy(t, -2.29, direction) for t in np.arange(0.4, 9.1, 0.125)]
+check_stairs("Music hall", [(b[0] + u, b[1] + v) for u, v in offsets], 0.5, 3)
+assert all(ground_sample(*column)[0] == 255 for column in PORTICO)
+for index, radius in [(36602, FRONT), (36798, REAR_ROOF), (36857, SKYLIGHT[0]), (36860, SKYLIGHT[1])]:
+    delta = max(abs(hypot(x, y) - radius) for x, y in points(index))
+    print("Library", index, "radial difference to sheet", round(delta, 4))
+    assert delta < 0.03
+with gzip.open("web/campus.gz") as f:
+    meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
+assert meta["tags"]["图书馆"][2] == HEIGHT == 40.1
+roots = np.array(
+    [(x, y) for name, group in meta["instances"].items() if name.startswith("trees/") for x, y, *_ in group]
+)
+assert len(pits) == 26
+for index in pits:
+    heart = shape(index).centroid.coords[0]
+    assert np.linalg.norm(roots - heart, axis=1).min() < 0.05, index
+print("Yun Lake tree pits", len(pits))

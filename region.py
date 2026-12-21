@@ -1,6 +1,7 @@
 """Render regional GIS land cover and generate buildings in the same ENU system as the campus."""
 
 from terrain import *
+from yunlake import deck as yun_bridge
 from collections import Counter
 import cv2
 from shapely.geometry import shape as decode
@@ -233,6 +234,7 @@ paintland(rim, "d4d2bf")
 for a in landscape.geoms if hasattr(landscape, "geoms") else [landscape]:
     paintland(a, "8ead75")
 paintland(water, "4e9da8")
+paintland(yun_bridge, "c8c4b8")
 paintland(drive, "838789")
 
 for i, g, t in ways:

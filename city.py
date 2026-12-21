@@ -326,73 +326,10 @@ def precincts():
 
 def core():
     m = Mesh("block/图书馆")
-    blocks.append(chain(63843, 63847))
-    mark("图书馆", -70, 39, 41)
-    for a, b, d, D, h, n in [(108.9, 194.6, 67.3, 92.4, 28.4, 5), (124.9, 164.1, 101.6, 125.6, 38.9, 9)]:
+    from library import library
 
-        def ring(x, y):
-            return arc(0, 0, x, y, radians(a), radians(b), 132)
-
-        back = n == 9
-        if back:
-            from field_details import library_back
-
-            library_back(m, a, b, D, h)
-        z = 1 if back else 5.88
-        m.skin(ring(d + 0.54, D - 0.41), h, "948c84", z, "233d49")
-        H = (h - z) / n
-        for j in range(n):
-            e = z + j * H
-            for X, Y in [(d, d + 0.94), (D - 0.93, D)]:
-                m.skin(ring(X, Y), e + 1.12, "a76040", e)
-                m.skin(ring(X, Y), e + H, "b57452", e + H - 0.54)
-        for angle in np.linspace(a, b, 1 + round((b - a) * pi / 180 * d / (2.06 if back else 1.77))):
-            B = m.frame(0, 0, radians(angle))
-            B(d + 0.31, 0, z, 0.76, 0.84 if not back else 0.4, h - z, "b97050")
-            B(D - 0.34, 0, z, 0.83, 0.32, h - z, tile)
-            B(d + 0.31, 0.91, z, 0.34, 0.116, h - z, "bd977b")
-            if not back:
-                for j in range(n):
-                    B(d + 0.23, 0.89, z + 1.91 + j * H, 0.24, 1.08, 0.093, "9ea7a4")
-                    B(d + 0.23, 0.89, z + 3.34 + j * H, 0.24, 1.08, 0.081, "8b908c")
-            if int(round(angle * 10)) % 5 < 2 and not back:
-                x, y = xy(d + 1, 0, radians(angle))
-                m.beam((x, y, 0), (x, y, 6.04), 0.48, 0.48, chalk, 14)
-        for t in [a, b]:
-            B = m.frame(0, 0, radians(t))
-            B((d + D) * 0.5, 0, z, D - d, 1.25, h - z, oxide)
-            for j in range(n):
-                B((d + D) * 0.5, 0, z + j * H + 1.07, D - d - 3, 1.34, H - 1.72, glass)
-        m.skin(ring(d - 0.6, D + 0.9), h + 0.52, chalk, h)
-        m.skin(ring(d + 4, D - 1), h + 0.85, "3e5769", h + 0.54)
-        for angle in np.arange(a, b, 1.4):
-            m.frame(0, 0, radians(angle))((d + D + 3) / 2, 0, h + 0.84, D - d - 5, 0.051, 0.04, steel)
-        if not back:
-            for ang in np.linspace(a, b, 18):
-                B = m.frame(0, 0, radians(ang))
-                x, y = xy(d + 1, 0, radians(ang))
-                m.beam((x, y, h), (x, y, h + 5.51), 0.36, 0.36, chalk, 14)
-                B(d + 4.2, 0, h + 4.93, 10, 0.29, 0.46, chalk)
-            m.skin(ring(d - 1, d + 9.8), h + 5.87, "dbcfc1", h + 5.32, tile)
-            # Large, deeply framed opening on the upper right of the concave wall.
-            F = m.frame(0, 0, radians(117.45))
-            F(66.57, 0, 21.94, 0.61, 5.69, 5.91, "1f353d")
-            for s in (-1, 1):
-                F(66.33, s * 3.11, 21.53, 1.26, 0.62, 6.98, "b97050")
-                F(66.42, 0, 24.78 + s * 3.18, 1.22, 6.62, 0.66, "b97050")
-                F(66.18, s * 1.01, 22.07, 0.15, 0.085, 5.57, steel)
-            F(66.16, 0, 23.13, 0.17, 5.83, 0.12, steel)
-            for t in [111, 183]:
-                m.frame(0, 0, radians(t))(70, 0, 1.68, 7.9, 6.1, 32, "a86645")
+    library(m)
     B = m.frame(0, 0, A)
-    B(-68.04, 0, 4.86, 4.32, 24.6, 9.37, "294659")
-    for t in np.arange(-11.6, 12, 1.32):
-        B(-65.82, t, 5, 0.18, 0.14, 9.23, steel)
-    B(-64.4, 0, 14.1, 11.61, 26, 0.96, "99553c")
-    for t in [-9, -3, 3, 9]:
-        x, y = xy(-61, t, A)
-        m.beam((x, y, 3.72), (x, y, 14.22), 0.53, 0.53, chalk, 20)
-        m.beam((x, y, 3.7), (x, y, 4.08), 0.67, 0.64, "b2aba1", 16)
     for sign in [-1, 1]:
 
         def stair(u, z):
@@ -412,10 +349,8 @@ def core():
         B(-s + 0.164, 0, 1.88 + 0.154 * k, 0.076, 22, 0.045, "9c9181")
     B(-59.84, 0, 0.8, 1.82, 22, 3.12, "d5d2c8")
     B(-68.47, 0, 1.2, 5.77, 22, 4.88, sand)
-    for t in (-8.9, 8.9):
-        B(-97, t, 0, 16, 10, 35.79, tile)
     m = Mesh("block/音乐厅")
-    mark("音乐厅", -120, -6, 16)
+    mark("音乐厅", -120, -6, 17.78)
 
     def oval(z, q=0):
         return translate(
@@ -426,6 +361,9 @@ def core():
     from field_details import concert, auditorium
 
     concert(m)
+    from library import music_link
+
+    music_link(m)
     m = Mesh("block/学术大讲堂")
     g = chain(63801, 63807)
     blocks.append(g)
@@ -549,26 +487,9 @@ def walks():
     mark("韵湖", 37, 209, 0.3)
     m.skin(disk(0, 0, 55.85, 96), 1.94, "ccc8be", -0.28)
     m.skin(arc(0, 0, 55.6, 67, radians(97), radians(223), 147), 1.93, "d6cec1", -0.08)
-    for i, (a, b, c) in enumerate(
-        [
-            (0, 12, "7a9b4d"),
-            (12, 14.1, "cc9276"),
-            (14.1, 25.65, "ddd7c9"),
-            (25.65, 27.74, "c7896b"),
-            (27.74, 37.3, "8d9592"),
-            (37.3, 39.18, "c4896a"),
-            (39.18, 46.4, "a2a49b"),
-        ]
-    ):
-        m.skin(disk(0, 0, b, 80).difference(disk(0, 0, a, 80)), 1.962, c)
-    for i in range(40):
-        C = m.frame(0, 0, A + i * tau / 40)
-        C(30, 0, 1.965, 32, 0.46 if i % 2 == 0 else 0.13, 0.008, "cfbeaa")
-    for j in range(3):
-        B(22.7, j * 3.4 - 3.4, 1.94, 0.158, 0.158, 20 + 2 * (j == 1), "d3d9d6")
-    B(22.7, 0, 1.97, 3.5, 11, 0.36, chalk)
-    from square import plaza
+    from square import paving, plaza
 
+    paving(m)
     plaza(m, plant)
     for i in range(6):
         s = 55.72 + i * 0.68
@@ -633,13 +554,9 @@ def walks():
         m.cuboid(0.49, y, 0.224, 32, 0.034, 0.012, "a79e94")
     for x in (-14, -10, -6, 2, 6, 14):
         m.cuboid(x, 246, 0.224, 0.051, 236, 0.011, "aba699")
-    for a, b in [(143, 192), (202, 240), (274, 321), (331, 350)]:
-        g = box(6.4, a, 13.36, b).buffer(-0.47).buffer(0.47)
-        m.skin(g, 0.319, "a59f8c", 0.228)
-        m.skin(g.buffer(-0.22), 0.343, "70934a", 0.319)
-        for y in np.arange(a + 4, b - 1, 11):
-            if min(abs(y - q) for q in (155, 181, 211, 235, 283, 310, 338)) > 4.41:
-                plant(10.6, y, 0.34, 4.18, 0)
+    from yunlake import embankment
+
+    embankment(plant)
     for y in range(135, 367, 19):
         if 239 < y < 262:
             continue
@@ -661,12 +578,12 @@ def walks():
                 m.cuboid(x + 2.26 + j * 0.158, y, 0.661, 0.14, 2, 0.09, "856248")
             for s in (-1, 1):
                 m.cuboid(x + 2.51, y + s * 0.62, 0.21, 0.46, 0.24, 0.47, "586369")
-    for g in [L([(14, 255), (37, 255), (37, 244), (71, 244)]), L([(36, 25), (68, 46)])]:
-        m.skin(line(g, 6), 0.39, "d9ccb9", -0.39, "988572")
-        for s in (-1, 1):
-            v = g.offset_curve(s * 2.74)
-            m.skin(line(v, 0.46), 1.13, sand, 0.38)
-            m.skin(line(v, 0.33), 1.38, "67834c", 1.13)
+    g = L([(36, 25), (68, 46)])
+    m.skin(line(g, 6), 0.39, "d9ccb9", -0.39, "988572")
+    for s in (-1, 1):
+        v = g.offset_curve(s * 2.74)
+        m.skin(line(v, 0.46), 1.13, sand, 0.38)
+        m.skin(line(v, 0.33), 1.38, "67834c", 1.13)
     from bridges import bridges
 
     bridges()

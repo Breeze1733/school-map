@@ -103,25 +103,60 @@ def plaza(m, plant):
             C(57.92, 0, 2.43, 4.94, 5.26, 0.21, "dbd6c8")
             C(57.92, 0, 2.64, 4.37, 4.66, 0.38, "516633")
             plant(*xy(57.92, 0, q), 2.98, 3.25 if a < 0.4 else 5.25, 1)
-    # West wing visible beside the vertical library inscription.
-    m = layers3["block/图书馆"]
+
+
+def paving(m):
+    # The mapped rays (38353..38361) repeat every 20 degrees. The aerial
+    # shows a white verge, warm inlay rings, and alternating light and dark stone.
+    rings = [
+        (0, 11.76, "74934b"),
+        (11.76, 12.07, "e8e5d9"),
+        (12.07, 12.8, "e4e1d8"),
+        (12.8, 15.03, "bc9583"),
+        (15.03, 16.04, "c49a86"),
+        (16.04, 28.12, "cbc7be"),
+        (28.12, 30.23, "c39a83"),
+        (30.23, 37.17, "89918e"),
+        (37.17, 39.17, "c49881"),
+        (39.17, 46.16, "c4c2b9"),
+        (46.16, 48.16, "bc9583"),
+        (48.16, 55.51, "858d89"),
+    ]
+    for a, b, tone in rings:
+        surface = disk(0, 0, b, 104)
+        if a:
+            surface = surface.difference(disk(0, 0, a, 104))
+        m.skin(surface, 1.962, tone)
+        if b > 12:
+            m.skin(disk(0, 0, b, 104).difference(disk(0, 0, b - 0.067, 104)), 1.971, "938a81")
+    for t in np.arange(18) * tau / 18 + A:
+        B = m.frame(0, 0, t)
+        for a, b, width, tone in [
+            (16.1, 28.06, 1.1, "aeaead"),
+            (30.28, 37.12, 0.91, "a4a7a4"),
+            (39.24, 46.1, 1.13, "adb1b1"),
+            (48.23, 55.49, 1.08, "a7acaa"),
+        ]:
+            B((a + b) / 2, 0, 1.963, b - a, width, 0.012, tone)
+            for s in (-1, 1):
+                B((a + b) / 2, s * width / 2, 1.969, b - a, 0.043, 0.01, "8b8984")
+    # Narrow joints radiate from the centre, cut through the inlays only.
+    for a, b, n in [(12.02, 15.99, 84), (28.11, 30.23, 144), (37.16, 39.16, 180), (46.16, 48.15, 216)]:
+        for j in range(n):
+            m.frame(0, 0, A + j * tau / n)((a + b) / 2, 0, 1.966, b - a, 0.031, 0.009, "a17c6f")
     B = m.frame(0, 0, A)
-    for j in range(4):
-        z = 5.85 + j * 4.1
-        B(-71, -59, z, 22, 23, 4.08, "314c52")
-        B(-71, -59, z, 22.45, 23.32, 0.96, ivory)
-        for k in range(1, 4):
-            B(-71, -59, z + 1 + k * 0.78, 22.18, 23.18, 0.093, "95a1a3")
-        for k in range(16):
-            B(-59.87, -69.8 + k * 1.42, z, 0.115, 0.081, 4.1, "738081")
-    for u in (-79, -71, -62):
-        for v in (-67, -60, -54):
-            B(u, v, 0.16, 0.77, 0.81, 5.74, ivory)
-    B(-71, -59, 22.19, 22.9, 23.6, 0.74, ivory)
-    for j in range(14):
-        v = -11.35 + j * 1.74
-        B(-65.52, v, 6.2, 0.14, 0.081, 7.8, "c5c7be")
-    for j in range(6):
-        B(-65.47, 0, 6.23 + j * 1.405, 0.21, 23.6, 0.093, "b9c1bd")
-    for j in range(9):
-        B(-63.87, -11.55 + j * 2.89, 15.05, 10.43, 0.17, 0.43, "c78b68")
+    for j in range(3):
+        B(
+            22.7,
+            0,
+            1.966 + 0.119 * j,
+            3.52 - 0.49 * j,
+            11.04 - 0.67 * j,
+            0.122,
+            ("a9a39b", "c6c2ba", "d5d2ca")[j],
+        )
+    for j in (-1, 0, 1):
+        x, y = xy(22.7, 3.4 * j, A)
+        m.beam((x, y, 2.28), (x, y, 2.65), 0.23, 0.174, "939b9b", 16)
+        m.beam((x, y, 2.55), (x, y, 23.96 if not j else 21.94), 0.119, 0.068, "d3d9d6", 12)
+    tags["文雍广场旗台"] = [*xy(22.7, 0, A), 2.4]

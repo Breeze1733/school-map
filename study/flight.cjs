@@ -38,6 +38,10 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  assert((await alt())<6)
  await p.keyboard.press('g')
  for(const [query,place] of [
+  ['图书馆天窗','图书馆采光顶'],
+  ['韵湖曲桥','韵湖折桥'],
+  ['升旗台','文雍广场旗台'],
+  ['音樂廳','音乐厅南阶'],
   ['法学院题字石','法学院题字石'],
   ['露天剧场','B11 露天剧场'],
   ['B3内庭','B3 内庭'],
