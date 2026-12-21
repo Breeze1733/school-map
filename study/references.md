@@ -56,6 +56,23 @@ B1 旁池塘部分边界受道路裁切，与图线上完整闭合的水面仍�
 
 [仁厚里建筑标注航拍原图](https://www2.scut.edu.cn/_upload/article/images/18/a2/d5a8fcd64e46861effc6cab910d3/ec7859d8-a1a3-4ade-b822-96ee2897e99f.jpg)可核对祠堂、八角亭和休闲空间的相对位置。[校区导览大图](https://www2.scut.edu.cn/_upload/article/images/93/4f/cd5b74b84b9da6321eab063d23de/9f22b701-d479-4ca9-a8d5-24644d2673a8.jpg)可核对地名和步行连接。
 
+## 学校校园风光图集
+
+[学校图集](https://www.scut.edu.cn/new/9284/list.htm)的大学城校区部分另有 12 张照片。这里按画面内容标注，名称仅供检索。照片中能看到部分早期铺装和绿化，拍摄时间未标明。
+
+- [花带与教学楼](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/b85a0bdb-12e0-4066-a851-8d6f5e1e0650.jpg)
+- [连廊与内院](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/d6a43fa4-23c9-4a04-8da3-d02f7a012e9d.jpg)
+- [红砖立面与草坪](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/537b2431-b651-4613-ac96-52348251af21.jpg)
+- [阶梯水景与铺地](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/e857ac6e-aeec-4989-b6ce-91755c242184.jpg)
+- [旗台与广场](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/01d76ba0-2ab3-4e3e-9989-aa496d5aa9bc.jpg)
+- [前广场与绿岛](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/4b25f823-16e3-4a44-bf8c-44f2979edaf5.jpg)
+- [教学主楼与跨水平台](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/66ead7a4-9e7e-4a39-94c2-74ba9c233729.jpg)
+- [中庭与白色构架](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/72e8758b-6d3e-4334-8ce6-5d659151085f.jpg)
+- [弧形裙楼与窗带](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/98bb756a-f981-4cc2-a8dc-c5f3c5d40245.jpg)
+- [水上曲桥](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/c4874f3b-227a-41a4-9744-18d611a95019.jpg)
+- [入口柱廊与台阶](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/b1ee9c39-7d64-464f-831d-9debefbfbf86.jpg)
+- [临水栏杆与建筑群](https://www.scut.edu.cn/_upload/article/images/77/22/a2790f5943289f4fe2d7e74a28aa/72b50c15-c60a-4cbd-a3a9-894a6851c4f5.jpg)
+
 ## 其他公开图像
 
 [Wikimedia Commons 校区图集](https://commons.wikimedia.org/wiki/Category:University_Town_Campus_of_South_China_University_of_Technology)共收录下列 37 个文件，包括一张总图。各页列有拍摄者、时间和许可。以下为查阅索引，其中只选用能确定位置和朝向的图像辅助建模。
