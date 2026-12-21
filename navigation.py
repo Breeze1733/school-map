@@ -2,6 +2,7 @@
 
 from terrain import *
 from library import PORTICO
+from teaching import WELL, CENTER, BAY, NORTH, SOUTH
 import cv2
 
 N = 3600
@@ -90,7 +91,9 @@ for path in ["web/region.gz", "web/campus.gz"]:
             face = np.frombuffer(fin.read(f * 16), "<u4").reshape((-1, 4))[:, :3]
             if name.startswith(("deck/", "relief/")):
                 surface_triangles(
-                    pts[face], name.startswith("deck/"), name in {"relief/音乐厅南阶", "relief/韵湖西岸台阶"}
+                    pts[face],
+                    name.startswith("deck/"),
+                    name in {"relief/音乐厅南阶", "relief/韵湖西岸台阶", "relief/A4 台地"},
                 )
             if not name.startswith(("city/", "block/")):
                 continue
@@ -108,6 +111,14 @@ for name, rows in meta["instances"].items():
         cv2.circle(walls, tuple(np.rint(coord(x, y)).astype(int)), 2, 0, -1)
 nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
 nav[(flights == 1) & (nav != 24)] = 0
+# Leave the raised landings open, excluding the atrium cutout and actual masonry.
+fill(nav, WELL.buffer(0.34, join_style=2), 255)
+for index in range(39427, 39436):
+    fill(nav, shape(index).buffer(0.13, join_style=2), 255)
+fill(nav, line(north_shore.offset_curve(0.78), 1.51), 255)
+for y in (NORTH, SOUTH):
+    for i in (-3, -2, -1, 1, 2, 3):
+        fill(nav, rect(CENTER + i * BAY, y, 1.03, 1.88), 255)
 # Add indirect contact shade beneath the actual crowns. Do not change nav or deck height.
 foliage = np.zeros_like(nav)
 for name, rows in meta["instances"].items():

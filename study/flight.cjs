@@ -24,7 +24,6 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  await press('ArrowUp')
  await press('z')
  assert.equal(xy,await loc());assert.equal(h,await alt())
- await p.screenshot({path:'study/roll.jpg'})
  await p.keyboard.press('r')
  await p.locator('#marks').click()
  await p.mouse.move(385,300);await p.mouse.down();await p.mouse.move(500,100,{steps:3});await p.mouse.up()
@@ -34,10 +33,13 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  await p.waitForTimeout(1300)
  await p.keyboard.press('g')
  await p.waitForTimeout(750)
- await p.screenshot({path:'study/firstperson.jpg'})
  assert((await alt())<6)
  await p.keyboard.press('g')
  for(const [query,place] of [
+  ['A4北门','A4 北阶'],
+  ['教学主楼天井','A4 内庭'],
+  ['A4A5连廊','A4 与 A5 连廊'],
+  ['韵湖北岸','韵湖弧岸'],
   ['图书馆天窗','图书馆采光顶'],
   ['韵湖曲桥','韵湖折桥'],
   ['升旗台','文雍广场旗台'],
@@ -65,7 +67,6 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  await p.keyboard.press('Enter')
  await p.waitForTimeout(1900)
  console.log('subway',await loc(),await alt())
- await p.screenshot({path:'study/metro.jpg'})
  assert.deepEqual(errs,[])
  console.log('PASS')
  }finally{await b.close()}

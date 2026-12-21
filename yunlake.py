@@ -109,7 +109,7 @@ def embankment(plant):
                 edge.cuboid((x + X) / 2, v, top + 0.003, X - x, 0.035, 0.011, "8d8982")
         stone.skin(box(12.75, y, xs[0], Y), 0.402, "aca99e", 0.2)
     # Raised stone edges and smooth caps between flights.
-    for a, b in [(126.1, 137.8), (188.4, 226.3), (276.4, 314.3), (363, 376)]:
+    for a, b in [(126.1, 137.8), (188.4, 226.3), (276.4, 314.3)]:
         edge.skin(box(14.32, a, 16.97, b), 0.309, "c6c1ba", 0.14)
         for y in np.arange(a, b - 1, 2):
             edge.cuboid(14.79, y + 0.95, 0.3, 0.91, 1.976, 0.43, "b6b4ad")

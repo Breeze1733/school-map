@@ -152,6 +152,17 @@ def trace_edges(*entities):
     return [p for i in entities for p in points(abs(i))[:: 1 if i > 0 else -1]]
 
 
+# Northern return of the Yun Lake promenade. The drawing has a square corner
+# at 39640/39641. Both views along the lake show a rounded, planted return.
+bank_x, bank_y = points(39640)[-1]
+north_shore = L(
+    [
+        (17, bank_y),
+        *[(bank_x - 9.5 + 9.5 * cos(a), bank_y + 9.5 + 9.5 * sin(a)) for a in np.linspace(-pi / 2, 0, 32)],
+        points(35188)[-1],
+    ]
+)
+
 # Yun Lake, stepped cascade by A5 and Qin Lake. 42901 is the measured
 # revision of the western shore, not the earlier proposed landscaping.
 east_bank = [
@@ -190,10 +201,8 @@ pond = P(
         (73.5, 436.4),
         (73.5, 389.3),
         (75.5, 389.3),
-        (75.5, 366),
-        (34, 366),
-        (34, 378),
-        (17, 378),
+        (75.5, points(35188)[0][1]),
+        *list(north_shore.coords)[::-1],
     ]
 ).difference(isle)
 

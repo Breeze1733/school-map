@@ -132,10 +132,6 @@ def plaza_edge(m, plant):
                 if any(g.distance(Point(x, y)) < 2.2 for g in blocks):
                     continue
                 plant(x, y, 0.09, 5.12 + sin(u) * 0.79, 2 if u % 2 else 0)
-    for x, y in [(-33, 393), (-26, 388), (25, 392), (36, 396), (44, 403)]:
-        m.cuboid(x, y, 0.15, 4, 4, 0.32, "b7b4a8")
-        m.cuboid(x, y, 0.47, 3.72, 3.72, 0.39, "557a31")
-        plant(x, y, 0.83, 5.36, 2)
 
 
 def gutters(m):

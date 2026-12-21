@@ -110,8 +110,6 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
             continue
         if key == "学生服务中心" and X > -415.5 and w > 18:
             continue
-        if key.startswith("A4 ") and abs(Y - 412.2) < 0.3 and w > 60:
-            continue
         if kind == "class" and key in ("A1", "A2", "A3") and X > -24 and abs(sin(a)) > 0.96:
             continue
         B = m.frame(X, Y, a)
@@ -198,14 +196,10 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
 def precincts():
     for k, j in enumerate((63932, 63933, 63934)):
         building("A" + str(k + 1), shape(j), 24, 6, "class")
-    tower = rect(57.47, 448.4, 30.6, 35.22)
-    building(
-        "A4 教学主楼",
-        shape(63831).union(shape(63830)).difference(tower.union(box(-13.7, 429.5, 13.9, 440.5))),
-        24.5,
-        6,
-        "class",
-    )
+    from teaching import main_block, tower
+
+    main_block()
+    tower()
     from architecture import academic, laboratories, dining
 
     academic()
@@ -548,7 +542,9 @@ def walks():
     m.skin(box(-15.5, 110, 16.9, 380), 0.22, "ccc8be", -0.24)
     m.skin(box(-104, 109, 212, 125), 0.188, "c6c1b9", -0.06)
     m.skin(box(-13, 53, 14, 111), 0.226, "d1cbbe", -0.15)
-    m.skin(box(-14, 370, 15, 411), 0.205, "cec6b3", -0.06)
+    from teaching import grounds
+
+    grounds(plant)
     plaza_edge(m, plant)
     for y in range(129, 367, 3):
         m.cuboid(0.49, y, 0.224, 32, 0.034, 0.012, "a79e94")

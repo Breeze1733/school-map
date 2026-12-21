@@ -9,65 +9,6 @@ ash = "6b7b82"
 
 
 def academic():
-    m = layers3["block/A4 教学主楼"]
-    # Deep frames around the centre atrium.
-    m.cuboid(0, 410.96, 0.15, 26.4, 1.31, 17.1, dark)
-    for x in np.linspace(-13, 13, 19):
-        m.cuboid(x, 410.27, 0.15, 0.081, 0.11, 17.13, ash)
-    for z in np.arange(1.18, 17, 0.98):
-        m.cuboid(0, 410.23, z, 25.6, 0.16, 0.071, ash)
-    for j in range(-6, 7):
-        m.cuboid(j * 4.68, 409.76, 0.15, 0.73, 2.2, 18.74, brick)
-    for i in (0, 1, 2):
-        m.cuboid(0, 410.19, 4.33 + i * 4.14, 27, 0.44, 0.45, "4e4e4a")
-    m.cuboid(0, 409.53, 17.72, 59, 2.65, 1.1, brick)
-    m.cuboid(0, 407.87, 4.16, 16.6, 6.02, 0.41, ivory)
-    for k in range(7):
-        m.cuboid(0, 402.44 + 0.34 * k, 0.14, 23, 0.35, k * 0.14 + 0.14, "cdc3b6")
-    for s in (-1, 1):
-        m.cuboid(s * 24, 438, 24.7, 11.7, 13, 5, brick)
-        m.cuboid(s * 24, 438, 29.73, 11.85, 13.1, 0.18, ivory)
-        for j in range(6):
-            m.cuboid(s * 24, 431.43, 26.1 + j * 0.19, 4.4, 0.12, 0.123, ash)
-    for k in range(30):
-        m.cuboid(0, 465.4 - 0.393 * k, 0.07, 20, 0.399, 0.16 * (k + 1), "c4bfb3")
-    for x in (-9.8, 0, 9.8):
-        m.pipe([(x, 465.44, 1.18), (x, 453.9, 5.88)], 0.069, ash)
-    # A5 has seven window bays above two recessed storeys.
-    x, y = 57.47, 448.4
-    m = Mesh("block/A5")
-    tags["A5"] = [x, y, 53.75]
-    blocks.append(rect(x, y, 30.6, 35.22))
-    m.cuboid(x, y, 0.15, 24.6, 29.5, 9, dark)
-    m.cuboid(x, y, 8.9, 29.4, 34, 40.4, brick)
-    m.cuboid(x, y, 49.3, 28.3, 33, 0.16, "b6b2a7")
-    # Keep the existing parapet line. The roof headhouse reaches H=53.75.
-    m.cuboid(x, y, 49.46, 10.6, 13.4, 4.07, brick)
-    m.cuboid(x, y, 53.53, 10.94, 13.7, 0.22, "b6b2a7")
-    for k in range(4):
-        B = m.frame(x, y, k * pi / 2)
-        w, d, n = (30.6, 17.61, 7) if k % 2 == 0 else (35.22, 15.3, 8)
-        B(0, -d, 8.74, w, 0.65, 40.7, brick)
-        B(0, -d, 49.3, w, 0.94, 2.77, brick)
-        B(0, -d, 52.07, w + 0.1, 1.09, 0.17, "c89c7d")
-        for j in range(n + 1):
-            u = (j / n - 0.5) * (w - 2.32)
-            B(u, -d - 0.31, 0.13, 1.85 if j in (0, n) else 0.55, 0.91, 49.2, brick)
-            if j == n:
-                continue
-            gap = (w - 2.32) / n
-            v = u + gap / 2
-            for i in range(9):
-                z = 10.03 + 3.96 * i
-                B(v, -d - 0.36, z, gap - 0.53, 0.19, 2.51, dark)
-                B(v, -d - 0.49, z + 1.63, gap - 0.54, 0.09, 0.074, ash)
-                for t in (-0.86, 0, 0.86):
-                    B(v + t, -d - 0.49, z, 0.064, 0.11, 2.5, ash)
-                B(v, -d - 0.52, z - 0.1, gap - 0.46, 0.42, 0.14, "d79a72")
-            for i in range(5):
-                B(v, -d - 0.42, 46.05 + i * 0.41, gap - 0.55, 0.26, 0.25, "755047")
-        B(0, -d + 0.69, 4.27, w, 2.67, 0.59, brick)
-    m.cuboid(67, 428.3, 4.14, 13, 6, 0.49, brick)
     for i in range(3):
         m = layers3["block/A" + str(i + 1)]
         y = 167.54 + 88 * i
@@ -264,11 +205,8 @@ def dining():
 
 def teaching_roof(m, key, h):
     """Rows of tilted collectors seen on the north/south aerial, February 2022."""
-    if key.startswith("A4"):
-        runs = [(-28, 415, 56, 3), (-11, 447, 26, 2)]
-    else:
-        y = 167.54 + (int(key[1]) - 1) * 88
-        runs = [(-65, y - 23.6, 34, 3), (-65, y + 15.9, 36, 3), (-87, y - 25, 11, 6)]
+    y = 167.54 + (int(key[1]) - 1) * 88
+    runs = [(-65, y - 23.6, 34, 3), (-65, y + 15.9, 36, 3), (-87, y - 25, 11, 6)]
     for x, y, count, rows in runs:
         for j in range(rows):
             v = y + j * 2.33

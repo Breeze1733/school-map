@@ -181,11 +181,50 @@ for index, radius in [(36602, FRONT), (36798, REAR_ROOF), (36857, SKYLIGHT[0]), 
 with gzip.open("web/campus.gz") as f:
     meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
 assert meta["tags"]["图书馆"][2] == HEIGHT == 40.1
-roots = np.array(
-    [(x, y) for name, group in meta["instances"].items() if name.startswith("trees/") for x, y, *_ in group]
+trees3d = np.array(
+    [
+        (x, y, z)
+        for name, group in meta["instances"].items()
+        if name.startswith("trees/")
+        for x, y, z, *_ in group
+    ]
 )
 assert len(pits) == 26
 for index in pits:
     heart = shape(index).centroid.coords[0]
-    assert np.linalg.norm(roots - heart, axis=1).min() < 0.05, index
+    assert np.linalg.norm(trees3d[:, :2] - heart, axis=1).min() < 0.05, index
 print("Yun Lake tree pits", len(pits))
+
+# A4 has two flights north of the entrance, split into three aisles.
+# The southern approach splits around an open lightwell. Each side stair
+# descends in the opposite direction to the path across the upper deck.
+from teaching import LANDING, NORTH_X, WELL, TOP, grade, ENTRY
+from terrain import north_shore
+
+for left, right in zip(NORTH_X, NORTH_X[1:]):
+    x = (left + right) / 2
+    route = [(x, y) for y in np.arange(466, 451, -0.125)]
+    check_stairs(f"A4 north {x:.2f}", route, 0.26, ENTRY - 0.05)
+    levels = [ground_sample(x, y)[1] for y in np.arange(LANDING[0] + 0.28, LANDING[1] - 0.28, 0.1)]
+    assert max(levels) - min(levels) < 0.01 and 2.4 < min(levels) < 2.7
+
+for x in (-6, 7.8):
+    route = [(x, y) for y in np.arange(361, 414.75, 0.125)]
+    check_stairs(f"A4 south {x}", route, 0.26, ENTRY - 0.05)
+    assert not L(route).intersects(WELL)
+assert ground_sample(*WELL.centroid.coords[0])[0] == 255
+for x in (-22.1, 24):
+    route = [(x, y) for y in np.arange(385.5, 397, 0.125)]
+    check_stairs(f"A4 side {x}", route, 0.26, 3.76)
+    assert ground_sample(*route[0])[1] > ground_sample(*route[-1])[1]
+assert meta["tags"]["A5"][2] == TOP == 53.75
+assert meta["tags"]["A4 西翼"][2] < 10
+shore_samples = sh.line_interpolate_point(north_shore, np.arange(0, north_shore.length, 0.25))
+assert sh.distance(water.boundary, shore_samples).max() < 0.012
+for index in range(39427, 39436):
+    pit = shape(index)
+    assert pit.disjoint(water)
+    assert ground_sample(*pit.centroid.coords[0])[0] == 255
+    x, y = pit.centroid.coords[0]
+    assert np.linalg.norm(trees3d - (x, y, grade(x, y) + 0.268), axis=1).min() < 0.02
+print("Yun Lake north bank", len(shore_samples), "samples, 9 tree pits")

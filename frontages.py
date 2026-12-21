@@ -234,40 +234,6 @@ def classrooms():
         for j in range(6):
             m.cuboid(-23 + j * 0.69, y + 11.7, 18.61, 0.087, 0.16, 6.14, trim)
         m.cuboid(-21.48, y + 11.81, 18.65, 4.46, 0.18, 6.06, pane)
-    # The south front of A4 has side bays around a tall recessed central hall.
-    m = layers3["block/A4 教学主楼"]
-    for left, right in [(-48.7, -13.25), (13.25, 32.71)]:
-        w = right - left
-        n = round(w / 4.6)
-        d = w / n
-        m.cuboid((right + left) / 2, 411.5, 0.13, w, 1.43, 24.76, brick)
-        for i in range(n):
-            x = left + (i + 0.5) * d
-            for j in range(6):
-                z = j * 4.05 + 1.05
-                m.cuboid(x, 410.72, z, d - 0.74, 0.27, 2.33, "355562")
-                for k in (-1, 0, 1):
-                    m.cuboid(x + k * (d - 0.74) / 4, 410.56, z, 0.066, 0.091, 2.32, trim)
-                m.cuboid(x, 410.52, z + 1.66, d - 0.74, 0.11, 0.093, trim)
-                m.cuboid(x, 410.54, z - 0.12, d - 0.53, 0.49, 0.134, "cf9778")
-            m.cuboid(x - d / 2, 410.48, 0.19, 0.73, 0.81, 19.63, brick)
-    m.cuboid(0, 410.63, 17.62, 27, 1.51, 7.39, brick)
-    for j in range(2):
-        for i in range(-4, 5):
-            x = i * 2.94
-            z = 18.26 + j * 3.61
-            m.cuboid(x, 409.78, z, 2.56, 0.28, 2.14, pane)
-            m.cuboid(x, 409.6, z, 0.071, 0.13, 2.16, trim)
-            m.cuboid(x, 409.6, z + 1.49, 2.61, 0.13, 0.094, trim)
-    m.cuboid(-8, 410.38, 24.78, 81.6, 2.33, 0.53, brick)
-    for j in range(5):
-        z = 4.18 + j * 4.04
-        m.cuboid(37.5, 441.72, z, 10.88, 5.52, 0.42, brick)
-        for side in (-1, 1):
-            for r in (0.51, 0.9, 1.37):
-                m.cuboid(37.5, 441.72 + side * 2.67, z + r, 10.88, 0.1, 0.088, trim)
-            for x in range(33, 43, 2):
-                m.cuboid(x, 441.72 + side * 2.67, z, 0.084, 0.1, 1.37, trim)
 
 
 def labs():

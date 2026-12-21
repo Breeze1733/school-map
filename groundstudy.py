@@ -455,35 +455,6 @@ def towers():
 
 
 def public_blocks():
-    # White lintels, window shading and a darker entrance under A4's outer frame.
-    m = layers3["block/A4 教学主楼"]
-    f = Mesh("fine/A4立面")
-    for i in range(-6, 7):
-        x = i * 4.68
-        m.cuboid(x, 409.16, 0.18, 0.901, 1.35, 18.18, tile)
-        for j in range(6):
-            f.cuboid(x, 408.476, 1.44 + j * 2.86, 0.908, 0.056, 0.041, "87513c")
-    for x in np.arange(-28.08, 28.08, 4.68):
-        for z in (13.83, 14.4, 14.97, 15.54, 16.11, 16.68):
-            f.cuboid(x + 2.34, 409.31, z, 3.86, 0.42, 0.112, "7e7970")
-    for x in (-29.12, 29.12):
-        m.cuboid(x, 409.24, 0.19, 1.77, 2.26, 24.74, "b76b4e")
-    for z in np.arange(2.2, 24.33, 2.86):
-        m.cuboid(31.06, 410.27, z, 3.57, 0.19, 0.037, "a06648")
-    m.cuboid(31.06, 410.44, 0.16, 3.49, 0.61, 24.82, "b76b4e")
-    m.cuboid(0, 406.67, 1.07, 13.13, 0.33, 3.12, glass)
-    for k in range(-6, 7):
-        f.cuboid(k * 1.07, 406.449, 1.08, 0.082, 0.105, 3.08, metal)
-        if k % 2:
-            f.cuboid(k * 1.07 + 0.139, 406.35, 1.69, 0.063, 0.114, 1.05, "d7d7d0")
-    for x in (-7.61, 7.61):
-        m.cuboid(x, 406.46, 1.07, 0.34, 0.38, 3.09, white)
-    # A4 landing and lateral stair rails.
-    for x in (-11.26, 11.26):
-        for z in (0.68, 1.06):
-            m.pipe([(x, 402.31, z + 0.253), (x, 404.57, z + 1.125), (x, 406.51, z + 1.125)], 0.04, metal)
-        for i in (0, 3, 6):
-            m.cuboid(x, 402.44 + i * 0.34, 0.25 + 0.14 * i, 0.069, 0.069, 1.16, metal)
     # Stadium canopy has a flared cap, louvres and a diagonal roof light.
     m = layers3["block/体育馆"]
     m.beam((-193.55, 243.46, 30.93), (-193.55, 243.46, 33.16), 4.18, 7.13, "a0a7a5", 40)
