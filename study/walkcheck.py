@@ -98,3 +98,46 @@ for x, y, a, half, radius, side, key in tracks:
         assert not L(points(index)).intersects(drive)
     inner = L([(x + u, y + v) for u, v in [xy(0, -half, a), xy(0, half, a)]])
     assert inner.distance(drive) > radius
+
+# Walk from the stage through both stair aisles and up the centre bank of seats.
+for deg in (251, 341, 300):
+    a = radians(deg)
+    samples_b11 = np.array(
+        [ground_sample(153.44 + r * cos(a), 401.26 + r * sin(a)) for r in np.arange(0, 14.36, 0.08)]
+    )
+    nav, z = samples_b11.T
+    assert not np.isin(nav, [98, 255]).any()
+    assert z[0] <= 0.31 and 1.8 <= max(z) <= 2.0
+    assert np.abs(np.diff(z)).max() < 0.35
+    print("B11", deg, len(z), "samples, largest rise", np.abs(np.diff(z)).max())
+
+for x, y, minimum in [(-282, 77, 1), (-231, 302, 0.8), (-228, 329, 1.2), (-122, 240, 0.75)]:
+    nav, z = ground_sample(x, y)
+    assert nav == 0 and minimum <= z < 1.8
+    print("bank", x, y, z)
+
+# Follow the landing from below and check the adjacent sloping walkway.
+for x in (141, 142.5, 144, None):
+    ys = np.arange(403.8 if x is None else 410, 426, 0.1)
+    ramp = x is None
+    route = [(151.68 + (y - 404.19) * 0.344 if ramp else x, y) for y in ys]
+    nav, z = np.array([ground_sample(*p) for p in route]).T
+    assert (nav == 0).all() and z[0] <= 0.31 and 1.85 <= z[-1] <= 1.95
+    assert np.abs(np.diff(z)).max() < (0.06 if ramp else 0.36)
+    print("B11 approach", "slope" if ramp else x, len(z), "samples")
+
+# Verify the source arcs independently of the treads' estimated heights.
+for index in range(39839, 39845):
+    radius = 14.51 if index < 39842 else 10.03
+    error = max(abs(hypot(x - 153.44, y - 401.26) - radius) for x, y in points(index))
+    assert error < 0.01
+    print("B11", index, "radial difference to sheet", round(error, 4))
+
+from roadside import crossing_sites
+
+# Test landing on the stripe centre line from one kerb to the other.
+for idx, x, y, a, w, d in crossing_sites():
+    offsets = [xy(0, t, a) for t in np.linspace(-w / 2, w / 2, 37)]
+    section = [ground_sample(x + u, y + v) for u, v in offsets]
+    assert all(nav == 0 and z < 0.3 for nav, z in section), (idx, x, y, section)
+    print("crossing", idx, round(x, 1), round(y, 1), len(section), "samples")

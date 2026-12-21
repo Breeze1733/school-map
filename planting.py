@@ -72,6 +72,12 @@ def plantings(plant, trees):
                     break
     m.skin(disk(-42.2, 343.46, 2.15), 0.54, "899a48", 0.14)
     sow(-42.2, 343.46, 0.54, 4.74, 9)
+    # Keep tree pits clear of both ends of each zebra, including junctions
+    # without a rectangular tactile pad. Allow room for the landing buffer.
+    from roadside import crossing_sites
+
+    approaches = join(rect(x, y, d + 4.6, w + 7, a) for _, x, y, a, w, d in crossing_sites())
+    sh.prepare(approaches)
     # Setbacks and spacing by road, seeded so additional layers don't shuffle existing trees.
     count = []
     for i, (g, w) in enumerate(roads):
@@ -111,7 +117,7 @@ def plantings(plant, trees):
                     v1 = y + 0.48 * cos(0.9 * t + s)
                     if clear(Point(u, v1)) and drive.distance(Point(u, v1)) > 1.07:
                         x, y = u, v1
-                if not sow(x, y, 0.138, radius, tree):
+                if approaches.contains(Point(x, y)) or not sow(x, y, 0.138, radius, tree):
                     continue
                 n += 1
                 if i == 14:

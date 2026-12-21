@@ -20,6 +20,9 @@ def source_road():
     from bridges import south, northXY
 
     bridgeAxes = sh.union_all([L(south), L([northXY(0, 0), northXY(122, 0)])])
+    from roadside import crossing_sites, mark_crossings, teaching_light
+
+    stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
     m = Mesh("street")
     # Surface layering at the city boundary. No vertical skirt or slab.
     m.skin(rim.difference(water), -0.058, "cbc8b8")
@@ -56,7 +59,7 @@ def source_road():
             m.skin(line(g.offset_curve(side * (w * 0.5 - 0.39)).difference(avoid), 0.134), 0.015, "edead7")
         for q in np.arange(0, g.length - 3, 8):
             a = substring(g, q, min(q + (5.91 if i == 14 else 3.68), g.length))
-            if a.intersects(avoid) or (i == 3 and abs(q - 476) < 61):
+            if a.intersects(avoid) or a.intersects(stripes) or (i == 3 and abs(q - 476) < 61):
                 continue
             for off in [-w * 0.294, w * 0.294] if w >= 14 else [0]:
                 m.skin(line(a.offset_curve(off) if off else a, 0.126), 0.022, "f3ebd9" if off else "edcb78")
@@ -70,6 +73,12 @@ def source_road():
                 continue
             if i == 14:
                 continue
+            if i == 6:
+                east, north = xy(x, y, -A)
+                if 323 < east < 330 and -225 < north < 152:
+                    angle = atan2(v - y, u - x)
+                    teaching_light(m, m.frame(lamp.x, lamp.y, angle), angle, lamp.x, lamp.y)
+                    continue
             tone = "d1d5d0" if i >= 6 else "78888f"
             B(0, a, 0.12, 0.19, 0.19, 0.61, "696f6c")
             B(0, a, 0.68, 0.118, 0.118, 5.69, tone)
@@ -79,28 +88,7 @@ def source_road():
             B(0, a - 0.91, 6.81, 0.102, 1.04, 0.102, tone)
             B(0, a - 1.59, 6.75, 0.35, 0.83, 0.122, "7a8788")
             B(0, a - 1.59, 6.71, 0.27, 0.71, 0.047, "fff4ce")
-    for idx, p in [
-        (6, (-105, 208)),
-        (6, (-105, 298)),
-        (6, (-105, 382)),
-        (6, (324, -96)),
-        (6, (282, -165)),
-        (6, (255, -207)),
-        (6, (223, 110)),
-        (7, (-421, 409)),
-        (7, (-406, 287)),
-        (9, (-122, 117)),
-        (9, (-186, 120)),
-    ]:
-        g, w = roads[idx]
-        t = g.project(Point(p))
-        x, y = g.interpolate(t).coords[0]
-        u, v = g.interpolate(t + 1).coords[0]
-        B = m.frame(x, y, atan2(v - y, u - x))
-        for j in range(-4, 5):
-            B(0, j * (w - 0.95) / 8, 0.035, 4.3, 0.43, 0.018, "f8f4e7")
-        for s in (-1, 1):
-            B(s * 3.22, s * 2.24, 0.037, 0.26, 4.35, 0.023, "f8f4e7")
+    mark_crossings(m)
 
 
 def building(key, g, h, n, kind="faculty", base=0.12, c=None):
@@ -685,6 +673,9 @@ def walks():
     from streetscape import street_detail
 
     street_detail()
+    from roadside import pavements
+
+    pavements()
 
 
 trees = []
@@ -772,6 +763,9 @@ if __name__ == "__main__":
     plazas()
     graduate_site()
     market()
+    from campus_views import campus_views
+
+    campus_views(plant)
     walks()
     from groundstudy import b11, b2, transit, approach, towers, public_blocks
 
@@ -782,9 +776,11 @@ if __name__ == "__main__":
     towers()
     public_blocks()
     from lakeside import lake_details
+
     lake_details(plant)
     forest()
     from relief import build_relief
+
     build_relief()
     from closeup import garden, verge
 

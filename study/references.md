@@ -33,6 +33,28 @@
 - [环校跑实拍](https://www2.scut.edu.cn/scutnxq/2026/0106/c8563a616867/page.htm)、[甲工路与文雍路交叉口](https://www2.scut.edu.cn/scutnxq/2025/1006/c8564a604296/page.htm)、[文雍路和尚德路围蔽图](https://www2.scut.edu.cn/scutnxq/2026/1106/c8564a639643/page.htm)、[迎新交通图](https://www2.scut.edu.cn/scutnxq/2026/0902/c8564a634213/page.htm)用于交叉核对道路位置。临时施工和单向管制随公告变化，不作为永久路网。
 - [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) 仅供外观与相对位置核对，项目不包含底图像素。拼接影像各处拍摄日期可能不同，E 区在该图层中仍处于施工期，已优先采用竣工资料。
 
+## 教学区近景与体育区绿坡
+
+以下照片分别提供建筑正面、庭院内部和校道视角。同一处的院系名、楼号和几何位置分开核对。图元编号沿用上文的 2023 年公示图，尺寸均在地图的本地坐标系中计算。
+
+| 搜索位置 | 公开资料 | 采用的细节与局限 |
+| --- | --- | --- |
+| 南门中轴、B3、B4 | [法学院网站的南门全景](https://www2.scut.edu.cn/_upload/article/images/db/7e/6fab351b40a9b52fa134b1635220/2191c99c-cb29-45ad-8a30-f55121fc3f1d.jpg)、[中轴草地与横路](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/532ea504-777b-48d5-bc35-c03c23b74540.jpg) | 从校名石看向教学区，两侧楼角有蓝绿色玻璃和白色横挑板。按全景补五段草地两侧的矮篱和方形灌木，横路留出开口。B4 仅参考中轴可见的转角。 |
+| B1 前校道、国际教育学院门厅 | [环校跑中的 B1 立面](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/6f57200f-398d-4cb7-8525-c904e0446cae.jpg)、[斑马线与灯杆](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/daca1571-69b4-48fb-a2f2-0de47c622206.jpg)、[国际教育学院](https://www2.scut.edu.cn/sie_cn/) | 临路深色窗带、竖向砖柱、入口和院名按照片比例定位。教学区路灯采用带拉索的悬臂。12 处过街线按道路切向布置，中心虚线避开条纹。路侧铺装分缝及提示砖是推定做法，未逐处确认。 |
+| B3 外立面 | [计算机学院外景](https://www2.scut.edu.cn/cs/2019/0712/c40762a588687/page.htm)中的[玻璃转角](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/a1047eb5-7550-4b87-859e-3881c97def2d.jpg)、[山墙高窗](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/db64cf38-7ba4-406b-8d00-344786e2f77e.jpg)、[竖向砖肋](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/d62d1f18-19e2-4b93-9e49-30cb09a5219d.jpg)和[白色外廊](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/c2a08e95-961a-4911-ab91-7fb7c04b237b.jpg) | 用侧面照片辨认窗格、挑板与砖墙的前后关系。窗宽和构件出挑量由照片估算。 |
+| B3 内庭、计算机学院题字石 | [庭院组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588697/page.htm)中的[庭院俯拍](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/d8014ab6-7314-45c0-aa5f-d7311b12f4c4.jpg)和[廊下视角](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/e6d4f347-2317-4af9-8942-65279fb36bd7.jpg)、[树丛组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588698/page.htm)中的[题字石近照](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/a18c024b-cabd-4ff4-b881-a3e28686de9f.jpg)与[林下草地](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/1d3c8afe-b55f-4684-946c-6700ccb1b305.jpg) | 内庭按 22443 设置双层平台、方树池、桌椅和栏杆。B5、B7 只参考 22444、22445 的范围，树位及外围铺装暂为示意。石刻使用网页字体，落位按林地与楼体关系估计。 |
+| 法学院题字石 | [法字石与西侧连廊](https://www2.scut.edu.cn/_upload/article/images/7e/63/d891fddb4169b4d5a6a11b7af398/d8814987-6720-498a-94b6-0e924d9938a5.jpg)、[法学院](https://www2.scut.edu.cn/law/39715/list.htm)、[新闻与传播学院](https://www2.scut.edu.cn/communication/) | 补 B9 西侧浅色柱廊、楼前矮篱、院名及题字石。石材形状、字形和距楼距离为近似值。 |
+| B11 露天剧场 | [艺术学院概况](https://www2.scut.edu.cn/art/5749/list.htm)中的[剧场与圆厅实景](https://www2.scut.edu.cn/_upload/article/images/8c/26/cbda2fef44eab6299fbebeb701df/575457a0-cbb6-48d9-b00b-9199c7b9aee0.jpg) | 三段看台、两条放射状过道、草坪及横向铺装按图线重建。座面高度及级数由照片估算。圆厅前的两段踏步、斜向通道和侧墙参考 39723 至 39780、39801 至 39837 中的线段。台地标高和连廊仍待测量。 |
+| 体育馆东侧绿坡、泳池西侧绿坡 | [规划图山体图层](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf) | 以十组相邻坡线限定绿地起伏，避开道路、水面和建筑。图上没有可用的坡高标注，模型采用平滑起伏与渐变边缘，不能用来测量实际坡度。 |
+
+### 剧场和绿坡如何复核
+
+- 剧场旧中心约为 (149, 413.1)。对照 39839 至 39844 六段圆弧得到新中心 (153.44, 401.26)，移动约 12.65 米。该数值表示两个模型中心的间距。内外半径约 10.03 和 14.51 米。草坪参考 39906、39912 至 39915，横向铺装参考 39874 至 39903。
+- 从草坪向 251°、341° 两条过道和 300° 看台采样，角度从当地坐标正东逆时针计算。`study/walkcheck.py` 检查高度连续性和通行状态。步行栅格间距为 0.5 米，重复采样不会增加原始精度。
+- 校道路侧分缝沿 32 条道路的偏移线铺设，并按车行道和建筑等边界裁切。过街线按 12 处位置分别向两岸预留树池间隙。每处沿过街方向从路缘到路缘取 37 个点，核查贴地高度与切换步行模式时的落脚空间。
+- 西侧八组坡线取 44348、45494、44359、44349、44377、44381、44388、44601 及各自相邻的坡线，东侧两组取 43619 与 43615 及相邻坡线。配对编号和估计高度见 `relief.py` 的 `BANKS`。坡面、树木根部与步行高度共用网格。
+- 学院名称另核对了[环境与能源学院](https://www2.scut.edu.cn/cese/)和[软件学院](https://www2.scut.edu.cn/sse/lxwm/list.htm)的公开地址。照片与图纸年代不同，不能确认每一处改造后的现状。
+
 ## 岸线修改前后
 
 沿下表图线从起点开始每隔 1 米取一点，计算各点到模型最近水岸的平面距离。旧版使用提交 `173550c` 的水域，新版使用本次构建的水域。以下数字是模型对**建模所用图线**的拟合差距，不能据此推算现场精度。

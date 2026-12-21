@@ -101,7 +101,7 @@ def plaza_edge(m, plant):
         for u in range(329, 359, 7):
             plant(*xy(u, 23 * s, A), 0.26, 4.32, 4)
     # B9 and B10's waterfront courts, screened from the path by mixed trees.
-    for x, y, w, d in [(94, 181, 31, 28), (94, 302, 31, 40), (140, 395, 32, 17)]:
+    for x, y, w, d in [(94, 181, 31, 28), (94, 302, 31, 40)]:
         g = rect(x, y, w, d).difference(join(blocks)).difference(water).difference(line(promenade, 5.6))
         edge = g.difference(g.buffer(-2.07))
         m.skin(g, 0.105, "7ca760")
@@ -109,7 +109,7 @@ def plaza_edge(m, plant):
         for u, v in ((-0.31, -0.29), (0.27, -0.25), (-0.23, 0.29), (0.27, 0.24)):
             a = x + w * u
             b = y + d * v
-            if not g.contains(Point(a, b)):
+            if (y == 181 and b > 180) or not g.contains(Point(a, b)):
                 continue
             plant(a, b, 0.14, 3.71 if u > 0 else 4.21, 8 if y == 302 else 2)
     for t in range(9, 348, 16):

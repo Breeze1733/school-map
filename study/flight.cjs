@@ -37,7 +37,16 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  await p.screenshot({path:'study/firstperson.jpg'})
  assert((await alt())<6)
  await p.keyboard.press('g')
- for(const [query,place] of [['教学区体育场','南区田径场'],['尚学空间','C11 宿舍'],['书韵香','书韵香咖啡店'],['西三门羽毛球场','西三门羽毛球场']]){
+ for(const [query,place] of [
+  ['法学院题字石','法学院题字石'],
+  ['露天剧场','B11 露天剧场'],
+  ['B3内庭','B3 内庭'],
+  ['泳池西侧绿坡','泳池西侧绿坡'],
+  ['教学区体育场','南区田径场'],
+  ['尚学空间','C11 宿舍'],
+  ['书韵香','书韵香咖啡店'],
+  ['西三门羽毛球场','西三门羽毛球场'],
+ ]){
   await p.locator('input').fill(query)
   const hit=await p.locator('#results button').first().textContent()
   assert(hit.startsWith(place),query+' returned '+hit)

@@ -288,7 +288,7 @@ def housing(number, g):
 
 
 def faculties():
-    # Refit independently surveyed wings and the open-air theatre from the earlier model.
+    # Refit independently surveyed wings from the earlier model.
     # Only stationary architectural parts are present in this small local archive.
     colors = {"glass": "345969", "window": "294659", "grass": "699455"}
     with gzip.open("source/academic-parts.gz", "rb") as f:
@@ -296,6 +296,14 @@ def faculties():
             v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3).copy()
             v[:, 2] += 0.093
             faces = np.frombuffer(f.read(t * 12), "<u4").reshape(-1, 3)
+            if key == "B11 amphitheatre":  # rebuilt from survey arcs in campus_views.py
+                continue
+            if key == "East bank terraces":
+                # The old theatre's podium, planters and paving shared a
+                # layer with B9 and B10. Keep only the southern two sites.
+                faces = faces[(v[faces, 1] < 380).all(axis=1)]
+                if not len(faces):
+                    continue
             name = "block/" + key if " " not in key else "shore/" + key
             m = layers3[name] if name in layers3 else Mesh(name)
             m.add(v.tolist(), faces.tolist(), colors.get(c, c.lstrip("#")))
@@ -309,7 +317,7 @@ def faculties():
         key = f"B{i}"
         tags[key] = [*g.centroid.coords[0], round(max(v[2] for v in layers3["block/" + key].v), 1)]
         blocks.append(g)
-    ground_keep.extend([disk(149, 413, 16), box(62, 154, 106, 209), box(74, 269, 111, 324)])
+    ground_keep.extend([box(62, 154, 106, 209), box(74, 269, 111, 324)])
 
 
 def connectors(m, g):
