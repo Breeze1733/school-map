@@ -574,7 +574,7 @@ function eyeFloor(){
 }
 let walkStartZ=0
 function flyMode(on){
- $('#rise').hidden=!on
+ $('#walkChange').hidden=!on
  walking=on
  $('#mode').textContent=on?'贴地步行':'自由飞行'
  $('#walk').setAttribute('aria-pressed',on)
@@ -891,7 +891,7 @@ function hud(){
  $('#alt').textContent=altitude().toFixed(altitude()<30?1:0)+' m  ·  '+Math.round(asin(sin(pitch))/deg)+'°'
  if(walking){
   const change=Math.round((pos.z-walkStartZ)*10)/10
-  $('#rise').textContent='较步行起点  '+(change>0?'+':'')+change.toFixed(1)+' m'
+  $('#walkChange').textContent='较步行起点  '+(change>0?'+':'')+change.toFixed(1)+' m'
  }
  $('#bearing svg').style.transform='rotate('+(-yaw)+'rad)'
  const a=intersect(.49,.5),b=intersect(.51,.5)

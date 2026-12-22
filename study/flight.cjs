@@ -34,7 +34,12 @@ const {pathToFileURL}=require('url'), assert=require('assert')
  await p.keyboard.press('g')
  await p.waitForTimeout(750)
  assert((await alt())<6)
+ assert.match(await p.locator('#walkChange').innerText(),/较步行起点\s+0\.0 m/)
  await p.keyboard.press('g')
+ assert(await p.locator('#walkChange').isHidden())
+ await p.locator('input').fill('坡度')
+ assert.equal(await p.locator('#results button').count(),3)
+ await p.keyboard.press('Escape')
  for(const [query,place] of [
   ['体育馆桥头','南天桥体育馆口'],
   ['一饭桥头','南天桥生活区口'],
