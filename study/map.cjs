@@ -21,7 +21,7 @@ const assert = require('node:assert/strict')
     res.setHeader('Content-Type', types[path.split('.').pop()])
     if (path === '/app.js') {
       const code = readFileSync('web/app.js', 'utf8').replace('ready=true',
-        'window.view=()=>({p:focus.toArray(),yaw,tilt,range,camera:pos.toArray(),direction:cam.getWorldDirection(V()).toArray()});ready=true')
+        'window.contacts=()=>Array.from(pointers.values());window.view=()=>({p:focus.toArray(),yaw,tilt,range,camera:pos.toArray(),direction:cam.getWorldDirection(V()).toArray()});ready=true')
       // Render startup and the first real drag. Check the remaining input
       // sequence against the actual camera without rasterizing every move on CI.
       res.end(code.replace('if(grade&&ready)draw()', 'if(grade&&ready&&!window.skipDraw)draw()'))
@@ -67,6 +67,16 @@ const assert = require('node:assert/strict')
     const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', {
       type, touchPoints: points.map(([x,y],id)=>({x,y,id:id+1}))
     })
+    // One CDP move can span two animation frames. Wait for both native
+    // contacts, independently of the camera values under test.
+    const movePair = async (...points) => {
+      await touch('touchMove', ...points)
+      await page.waitForFunction(expected => {
+        const actual = window.contacts()
+        return actual.length === 2 && expected.every(([x,y],i) =>
+          Math.hypot(x-actual[i][0], y-actual[i][1]) < .01)
+      }, points)
+    }
     await touch('touchStart',[190,200])
     await touch('touchMove',[115,102])
     await touch('touchEnd')
@@ -74,18 +84,15 @@ const assert = require('node:assert/strict')
     assert(single.yaw>pan.yaw && single.tilt<pan.tilt)
     assert.deepEqual(single.p,pan.p)
     await touch('touchStart',[120,200],[340,200])
-    await touch('touchMove',[140,224],[360,224])
-    // Touchmove can be coalesced until the next display refresh.
-    await page.waitForFunction(x=>Math.abs(window.view().p[0]-x)>1e-4,single.p[0])
+    await movePair([140,224],[360,224])
     const moved = await view()
     assert.notDeepEqual(moved.p,single.p)
     assert.equal(moved.yaw,single.yaw)
     assert.equal(moved.tilt,single.tilt)
     assert.equal(moved.range,single.range)
-    await touch('touchMove',[92,175],[410,258])
-    await page.waitForFunction(r=>window.view().range<r*.8,moved.range)
+    await movePair([92,175],[410,258])
     const pinch = await view()
-    assert(pinch.range<moved.range)
+    assert(pinch.range<moved.range*.8)
     assert.notEqual(pinch.yaw,moved.yaw)
     assert.equal(pinch.tilt,moved.tilt)
     await touch('touchCancel')

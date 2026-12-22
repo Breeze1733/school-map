@@ -121,6 +121,13 @@ function lakeLevel(){
  return h
 }
 function altitude(){return pos.z-siteLevel(pos.x,pos.y)}
+// The surveyed rings are a raised, rigid forecourt. Do not drape one
+// edge into the lower lakeshore. Blend the south apron back to the avenue
+// between the two flights and leave the lake and its banks unchanged.
+function plazaBase(x,y,z,base){
+ const t=clamp((Math.hypot(x,y)-60)/15,0,1)
+ return base+(grade.floors['block/图书馆']-base)*(1-t*t*(3-2*t))*clamp(z,0,1)
+}
 function addGround(){
  for(const [id,width,z] of [['horizon',73500,-.83],['land',13200,-.29]]){
   // Subdivide the regional planes so clipping a 73.5 km triangle near the
@@ -155,6 +162,47 @@ function addGround(){
  }
 }
 const lakeMask={value:false}
+// Capture one outward view from the entrance for the library glazing.
+// The source is the map itself. Reuse it while orbiting the static campus.
+const libraryCentre=V(-57,35,28),plazaView={value:null},hasPlaza={value:false}
+function capturePlaza(){
+ const eye=new T.PerspectiveCamera(100,2,.15,430)
+ const axis=V(278,-170,0).normalize()
+ eye.position.copy(axis).multiplyScalar(-56)
+ eye.position.z=grade.floors['block/图书馆']+9
+ eye.up.copy(up);eye.lookAt(eye.position.clone().add(axis))
+ const target=new T.WebGLRenderTarget(768,384,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const sky=scene.userData.sky
+ sky.position.copy(eye.position)
+ sky.scale.setScalar(eye.far*.87/36500)
+ renderer.setRenderTarget(target)
+ renderer.render(scene,eye)
+ renderer.setRenderTarget(null)
+ sky.position.copy(pos);sky.scale.setScalar(cam.far*.87/36500)
+ plazaView.value=target.texture
+ hasPlaza.value=true
+}
+const libraryGLSL=`
+   uniform sampler2D uPlaza;
+   uniform bool hasPlaza;
+   // World-space joints with subpixel coverage. Fade unresolved pattern
+   // variation independently from the slow variations in the stone.
+   vec3 stoneFinish(vec2 p,vec2 tiles,vec3 color,float facade){
+    vec2 width=max(fwidth(tiles),vec2(.0001));
+    vec2 seam=abs(fract(tiles+.5)-.5);
+    vec2 coverage=1.-smoothstep(vec2(.002),.008+width*.65,seam);
+    coverage*=min(vec2(1.),.036/width);
+    float joint=max(coverage.x,coverage.y);
+    float fade=1.-smoothstep(.21,.88,max(width.x,width.y));
+    float panel=fract(sin(dot(floor(tiles),vec2(71.293,29.357)))*4375.32)-.5;
+    float stain=patchNoise(p*.46)+.52*patchNoise(p*1.78)+.3*patchNoise(p*5.3)-.91;
+    float grain=(patchNoise(p*49.)-.5)*(1.-smoothstep(.007,.06,length(fwidth(p))));
+    float wash=patchNoise(p*vec2(8.1,.42))-.5;
+    color*=1.+(.19+.15*facade)*panel*fade+(.29-.16*facade)*stain+.52*grain;
+    color*=1.-(.39+.31*facade)*joint+.12*wash*facade;
+    return color;
+   }
+`
 function surfaces(city){
  const material=new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})
  material.shadowSide=T.DoubleSide
@@ -162,6 +210,7 @@ function surfaces(city){
  material.onBeforeCompile=shader=>{
   shader.uniforms.uBase={value:terrain}
   shader.uniforms.lakeMask=lakeMask
+  shader.uniforms.uPlaza=plazaView;shader.uniforms.hasPlaza=hasPlaza
   shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;attribute float localZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=vec3(position.xy,localZ);vWall=kind;')
   const extra=city?`
    if(abs(normalWorld.z)<.3){
@@ -182,7 +231,78 @@ function surfaces(city){
     float shade=clamp(.69+.33*smoothstep(.1,3.4,vSite.z),.64,1.);
     diffuseColor.rgb*=mix(shade,1.,smoothstep(45.,88.,rangeM));
    }
-   if(vWall>11.5&&vWall<12.5){
+   if(vWall>13.5){
+    vec2 axis=normalize(vec2(278.,-170.));
+    vec2 side=vec2(-axis.y,axis.x);
+    vec2 local=vec2(dot(axis,vSite.xy),dot(side,vSite.xy));
+    float radius=length(local);
+    float angle=atan(local.y,-local.x);
+    float h=vSite.z;
+    if(vWall<14.5){
+     // Polar distance is continuous through all segments of the curved facade.
+     bool arc=abs(radius-67.5)<.09&&abs(dot(normalWorld.xy,normalize(vSite.xy)))>.999;
+     vec2 p=vec2(arc?67.5*angle:along,h-5.88);
+     if(abs(normalWorld.z)>.75)p=local;
+     vec2 unit=vec2(1.229,4.504/6.);
+     if(h>=12.33&&h<=13.38&&local.x> -66.1&&abs(local.y)<12.86){
+      p.y=h-12.34;unit=vec2(1.0264,.515);
+     }
+     diffuseColor.rgb=stoneFinish(p,p/unit,diffuseColor.rgb,1.);
+     // Shelter behind the colonnade and the lower lip of the roof.
+     if(h>28.39&&h<33.67&&radius<83.){
+      float depth=smoothstep(67.5,75.8,radius);
+      diffuseColor.rgb*=1.-depth*(.19+.39*smoothstep(31.7,33.67,h));
+     }
+     if(radius>67.5&&radius<68.1&&h>5.88&&h<28.4)
+      diffuseColor.rgb*=1.-.48*smoothstep(67.5,67.89,radius);
+    }else if(vWall<15.5){
+     // Slabs run along each ring. Use an integral number per row so
+     // that cuts meet at the axis, including across the atan branch.
+     float row=floor(radius/.49);
+     float cuts=floor((row+.5)*.49*6.283185/.89+.5);
+     vec2 tiles=vec2(angle*cuts/6.283185,radius/.49);
+     diffuseColor.rgb=stoneFinish(local,tiles,diffuseColor.rgb,0.);
+     float shade=texture2D(uBase,gridUV).r;
+     diffuseColor.rgb*=vec3(.96,.99,1.04)*(.57+.43*shade);
+    }else if(vWall<16.5){
+     // Project a reflected world ray toward the plaza or the ground.
+     // Approximate parallax with the actual glass height and lateral offset.
+     vec3 ray=(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix).xyz;
+     float t=clamp((h-1.96)/max(.01,-ray.z),6.,78.);
+     vec3 q=vec3(local.x+56.,local.y,h-9.)+t*vec3(dot(ray.xy,axis),dot(ray.xy,side),ray.z);
+     vec2 uv=.5+vec2(-q.y,q.z)/(max(.1,q.x)*vec2(4.767014,2.383507));
+     float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+     float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),4.);
+     float pane=patchNoise(floor(vec2(angle*74.,h/4.504)));
+     float weight=(1.-smoothstep(.41,.5,edge))*smoothstep(.1,4.,q.x);
+     vec3 env=mix(vec3(.045,.068,.077),vec3(.49,.62,.73),smoothstep(-.09,.22,ray.z));
+     if(hasPlaza&&radius<78.&&abs(angle)<.7)env=mix(env,texture2D(uPlaza,clamp(uv,.001,.999),.7).rgb,weight);
+     float lobby=step(abs(local.y),16.7)*step(h,14.86);
+     diffuseColor.rgb*=.39+.42*pane;
+     totalEmissiveRadiance+=env*vec3(.76,.88,1.)*(.055+.052*pane+.13*lobby+.34*fresnel);
+    }else if(vWall<17.5){
+     vec2 tiles=vec2(local.y/1.1,local.x/.64);
+     if(abs(normalWorld.z)<.5)tiles.y=h/.64;
+     diffuseColor.rgb=stoneFinish(local,tiles,diffuseColor.rgb,0.);
+     diffuseColor.rgb*=.42+.53*smoothstep(-67.8,-59.3,local.x);
+     if(abs(normalWorld.z)<.5)diffuseColor.rgb*=.76;
+     float foot=length(vec2(local.x+61.,min(abs(abs(local.y)-3.52),abs(abs(local.y)-9.34))));
+     diffuseColor.rgb*=.51+.49*smoothstep(.49,1.32,foot);
+    }else if(vWall<18.5){
+     // Soft contact at the column feet and at the underside of the canopy.
+     float gap=min(h-4.2784,12.32-h);
+     if(abs(local.x+61.)<.6&&abs(local.y)<10.&&gap>=0.){
+      float shade=.59+.41*smoothstep(.0,.62,gap);
+      float grain=patchNoise(vSite.xy*16.+h*2.)-.5;
+      diffuseColor.rgb*=vec3(.88,.95,1.06)*shade*(1.+.11*grain);
+     }
+    }else{
+     float grass=patchNoise(local*.37)+.63*patchNoise(local*1.6)+.45*patchNoise(local*7.)-1.04;
+     float blades=(patchNoise(local*53.)-.5)*(1.-smoothstep(.01,.06,length(fwidth(local))));
+     diffuseColor.rgb*=vec3(.69,.75,.49)+vec3(.36,.26,.12)*grass+.63*blades;
+     diffuseColor.rgb*=.72+.28*smoothstep(.0,.29,11.76-radius);
+    }
+   }else if(vWall>11.5&&vWall<12.5){
      diffuseColor.rgb=vec3(.92,.89,.79);
      totalEmissiveRadiance+=vec3(.76,.69,.56);
    }else if(vWall>10.5&&vWall<11.5){
@@ -293,7 +413,7 @@ function surfaces(city){
      totalEmissiveRadiance+=vec3(.14,.128,.107)*spill*(1.-smoothstep(14.,33.,rangeM));
     }
    }`
-  shader.fragmentShader=noiseGLSL+'uniform bool lakeMask;uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
+  shader.fragmentShader=noiseGLSL+libraryGLSL+'uniform bool lakeMask;uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
   // Reserve the opaque target's alpha channel for lake pixels. A road
   // or floor at the same elevation must never acquire water reflections.
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
@@ -348,7 +468,7 @@ function leafMaterial(){
     diffuseColor.rgb*=mix(.68,1.47,f);
     diffuseColor.rgb+=vec3(.013,.023,.002)*smoothstep(.9,1.8,vBranch.z);
    }`)
-  s.vertexShader='attribute float kind;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfloat treeTone=fract(sin(dot(instanceMatrix[3].xy,vec2(31.12,13.47)))*719.); if(kind>.5)vColor.rgb*=mix(vec3(.84,.91,.82),vec3(1.18,1.08,.92),treeTone);')
+  s.vertexShader='attribute float kind;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfloat treeTone=fract(sin(dot(instanceMatrix[3].xy,vec2(31.12,13.47)))*719.); if(kind>.5)vColor.rgb*=mix(vec3(.84,.91,.82),vec3(1.18,1.08,.92),treeTone); if(kind>.5&&length(instanceMatrix[3].xy)<61.)vColor.rgb*=vec3(.74,.71,.79);')
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(abs(vMapUv.x-.5)+abs(vMapUv.y-.5)>.001)normal=normalize(normal*.68+mat3(viewMatrix)*vec3(0.,0.,.91));')
  }
  return leaf
@@ -380,6 +500,8 @@ async function loadMesh(file,city){
  const types=meta.colors.map(c=>c==='fff1ce'?12:c==='304844'?11:['617a38','68834c','79654d','746348','88755b','527635','557a31','456334','577a31','537634','627e34','698937','78953b','829f3f','52713a','749546','839b4a','789339','64803f'].includes(c)?10:
   ['b38770','c8c5bc','c9c6bc','c3bdb0','bba999','a25f48','b4b6ad','bc9079','cdc6b5','d3c6af','c6c1b3','c5c3b9','c9c7c2','b3b2af','bdbcb7','a2a4a1','ceccc4','b9b9b4','d8d3c5','c4c0af','c7bda7','ccc8be','ddd7c9','8d9592','a2a49b','c7c2b7','c3beb3','ae9e8f','bdb6a7','bcb7ae','b7b3a8','c4bfb3'].includes(c)?9:
   ['565d61','646e73','737b7d','858881'].includes(c)?8:['789e50','7e9b51','719352','799646','92a85a','7ca760','7ea65a','699455','668743','597935','516633','67813a','668743'].includes(c)?7:['bb704a','935233','bb7855','945d48','b66e4c','ac644a','ae654a','ca8769','bd7853','ba724e','bd815f','b87a53','bf815a','a18278','b98e81','b28e80','9d7e75','b46949','b46a4b','b46b4a','b66847','a98277','a17b70','aa8475','b66847','bb704b','b56140','c27851','b8623d','cc7750','b76b4e','b86a44','a77b65','ad553c','b56b45','b56641','aa5339','b15735','be6744','b7603c','b97050','a76040','ae5337','b96341'].includes(c)?6:c==='7194ad'?5:['c6b59e','c4a885','ac8e69'].includes(c)?4:c==='318697'||c==='49b5d2'?3:['526c73','395665','326472','397582','395560','304655','426775','325865','273f48','396477','3e5769','395261','304957','344550','435764','365461','384d53','30464b','345969','3a5863','233d49','294659','274651','314c52','355562','37636a','2c6872','38565e'].includes(c)?2:1)
+ const libraryTypes=meta.colors.map((c,i)=>c==='a77869'?14:c==='22313e'||c==='304957'?16:c==='c4c0ba'?17:c==='dcded4'?18:types[i])
+ const plazaTypes=meta.colors.map((c,i)=>['bc9583','c49a86','cbc7be','c39a83','89918e','c49881','c4c2b9','858d89','e4e1d8'].includes(c)?15:c==='74934b'?19:types[i])
  const material=surfaces(city),leaves=city?null:leafMaterial()
  const dummy=new T.Object3D(),detail=new Map()
  for(const [name,n,f] of meta.mesh){
@@ -394,25 +516,28 @@ async function loadMesh(file,city){
     posAttr.set(v.subarray(d,d+3),k);colors.set(pal[faces[4*i+3]],k)
    }
   }else{
+   const surfaceTypes=name==='block/图书馆'?libraryTypes:name==='paths/文雍广场'?plazaTypes:types
    const index=new Uint32Array(f*3)
    colors=new Uint8Array(n*3);kind=new Uint8Array(n);posAttr=v.slice()
    for(let i=f-1;i>=0;i--){
     const c=faces[4*i+3],rgb=pal[c]
     for(let j=0;j<3;j++){
      const k=index[3*i+j]=faces[4*i+j];colors[3*k]=rgb[0];colors[3*k+1]=rgb[1];colors[3*k+2]=rgb[2]
-     kind[k]=types[c]
+     kind[k]=surfaceTypes[c]
     }
    }
    g.setIndex(new T.BufferAttribute(index,1))
   }
   const localZ=new Float32Array(posAttr.length/3),pad=grade.floors[name],threshold=grade.thresholds?.[name]
   const wings=grade.wings?.[name]
+  const plaza=name==='paths/文雍广场'||name==='planting/广场树池'
   let wing=0
   const template=meta.instances[name]||name.startsWith('detail/')
   for(let i=0,k=0;i<localZ.length;i++,k+=3){
    const z=localZ[i]=posAttr[k+2]
    if(template)continue
    const base=threshold??siteLevel(posAttr[k],posAttr[k+1])
+   if(plaza){posAttr[k+2]+=plazaBase(posAttr[k],posAttr[k+1],z,base);continue}
    if(wings){
     // Only the foot of the wall extends down to the terrain. Don't bend a
     // floor, or lift the paving under a passage, with the rest of the block.
@@ -463,7 +588,9 @@ async function loadMesh(file,city){
    for(const [x,y,z,a,s,h] of rows){
     const key=Math.floor(x/160)+'/'+Math.floor(y/160)
     if(!groups.has(key))groups.set(key,[])
-    dummy.position.set(x,y,z+siteLevel(x,y));dummy.rotation.z=a;dummy.scale.set(s,s,h);dummy.updateMatrix()
+    const atPlaza=z>1.9&&Math.hypot(x,y)<61
+    const base=siteLevel(x,y)
+    dummy.position.set(x,y,z+(atPlaza?plazaBase(x,y,z,base):base));dummy.rotation.z=a;dummy.scale.set(s,s,h);dummy.updateMatrix()
     groups.get(key).push(dummy.matrix.clone())
    }
    for(const ms of groups.values()){
@@ -478,13 +605,19 @@ async function loadMesh(file,city){
 // All gestures move one point of interest and a camera orbiting it.
 const focus=V(-64,75,0),pointers=new Map(),ray=new T.Raycaster()
 let yaw=-23*deg,tilt=32*deg,range=1000
+function viewBase(x,y){
+ const base=siteLevel(x,y)
+ // A low orbit should clear the plaza paving even over the lakeside skirt.
+ const edge=clamp((hypot(x,y)-55.85)/4,0,1)
+ return base+max(0,grade.floors['block/图书馆']+1.962-base)*(1-edge)
+}
 function orient(){
  forward.set(sin(yaw)*cos(tilt),cos(yaw)*cos(tilt),-sin(tilt))
  right.set(cos(yaw),-sin(yaw),0)
  vertical.crossVectors(right,forward)
  // Keep the requested pitch even for a close, almost level view.
  pos.copy(focus).addScaledVector(forward,-range)
- pos.z=max(pos.z,siteLevel(pos.x,pos.y)+1.65)
+ pos.z=max(pos.z,viewBase(pos.x,pos.y)+1.65)
  mat.makeBasis(right,vertical,forward.clone().negate())
  cam.quaternion.setFromRotationMatrix(mat)
  cam.updateMatrixWorld(true)
@@ -501,7 +634,7 @@ function onPlane(x,y,z){
 }
 function pick(x,y){
  let hit=onPlane(x,y,focus.z)
- for(let j=0;j<3;j++)hit=onPlane(x,y,siteLevel(hit.x,hit.y))
+ for(let j=0;j<3;j++)hit=onPlane(x,y,viewBase(hit.x,hit.y))
  // Anchor a zoom over a roof to the visible surface, not the earth behind it.
  const boxHit=V()
  for(const obj of stands){
@@ -515,7 +648,7 @@ function pick(x,y){
 function update(){
  focus.x=clamp(focus.x,-1020,870)
  focus.y=clamp(focus.y,-920,1160)
- const base=siteLevel(focus.x,focus.y)
+ const base=viewBase(focus.x,focus.y)
  focus.z=clamp(focus.z,base,base+60)
  tilt=clamp(tilt,4*deg,PI/2)
  range=clamp(range,4,3700)
@@ -532,9 +665,9 @@ function pan(a,b){
   delta.copy(right).multiplyScalar(-dx*scale)
   delta.addScaledVector(V(sin(yaw),cos(yaw),0),dy*scale/max(.32,sin(tilt)))
  }
- const above=focus.z-siteLevel(focus.x,focus.y)
+ const above=focus.z-viewBase(focus.x,focus.y)
  focus.add(delta)
- focus.z=siteLevel(focus.x,focus.y)+above*Math.exp(-delta.length()/42)
+ focus.z=viewBase(focus.x,focus.y)+above*Math.exp(-delta.length()/42)
 }
 function zoom(point,factor){
  const next=clamp(range*factor,4,3700)
@@ -544,7 +677,7 @@ function zoom(point,factor){
   else if(next>range){
    const anchor=onPlane(...point,focus.z)
    focus.lerp(anchor,1-next/range)
-   const h=siteLevel(focus.x,focus.y)
+   const h=viewBase(focus.x,focus.y)
    focus.z=h+(focus.z-h)*range/next
   }
  }
@@ -751,11 +884,12 @@ function draw(){
   const d=o.boundingSphere.center.distanceTo(pos)
   o.visible=pos.z<2000&&d<max(960,pos.z*3.8)
   if(!o.visible)continue
-  if(d>o.boundingSphere.radius+91&&o.count===ms.length)continue
+  if(d>o.boundingSphere.radius+158&&o.count===ms.length)continue
   o.count=0
   for(const m of ms){
    const e=m.elements
-   const near=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2<72**2
+   const plaza=e[12]**2+e[13]**2<61**2
+   const near=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2<(plaza?145**2:72**2)
    const target=near?high:o
    target.setMatrixAt(target.count++,m)
   }
@@ -767,6 +901,8 @@ function draw(){
  // Avoid regenerating the shadow map on every intermediate zoom step.
  const moving=settle!==0
  if(!moving||!scene.userData.last)getShadow()
+ if(!moving&&!hasPlaza.value&&pos.distanceToSquared(libraryCentre)<200**2&&
+    forward.dot(libraryCentre)>forward.dot(pos))capturePlaza()
  const coarse=[]
  if(moving&&!renderer.shadowMap.needsUpdate){
   const cutoff=canvas.height*cam.projectionMatrix.elements[5]*.32

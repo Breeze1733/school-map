@@ -242,7 +242,7 @@ for lane in (-1.5, 0, 1.5):
 
 # Follow the new bridge through both turns and across the west landing.
 from yunlake import centre, span, pits
-from library import HEIGHT, FRONT, REAR_ROOF, SKYLIGHT, PORTICO
+from library import HEIGHT, FRONT, REAR_ROOF, SKYLIGHT, PORTICO, APRON, THRESHOLD, stair_slabs, paving
 import gzip
 import json
 
@@ -300,8 +300,26 @@ with gzip.open("web/campus.gz") as f:
         "deck/南天桥": (south_steps, south_channel, 6.1, south_base, 4),
         "deck/北天桥": (north_steps, north_channel, north_top, 0.2, north_width),
     }
+    library_checked = False
     verified = set()
     for name, n, nf in meta["mesh"]:
+        if name == "block/图书馆":
+            # A raster alone cannot detect a buried first tread or a void
+            # between the two runs. Inspect the exported stone top faces.
+            xyz = np.frombuffer(f.read(12 * n), "<f4").reshape(-1, 3)
+            faces = np.frombuffer(f.read(16 * nf), "<u4").reshape(-1, 4)
+            slabs = xyz[faces[faces[:, 3] == meta["colors"].index(paving), :3]]
+            tops = slabs[(np.ptp(slabs[:, :, 2], axis=1) < 0.001) & (slabs[:, 0, 2] > APRON)]
+            along = tops[:, :, :2] @ np.array(xy(-1, 0, A))
+            prev = APRON
+            for a, b, z in sorted(stair_slabs()):
+                assert 0 <= z - prev < 0.17 and (z > prev or b - a > 1)
+                match = np.isclose(along.min(axis=1), a) & np.isclose(along.max(axis=1), b)
+                assert np.count_nonzero(match & np.isclose(tops[:, 0, 2], z)) == 2
+                prev = z
+            assert np.isclose(prev, THRESHOLD)
+            library_checked = True
+            continue
         if name not in ramps and not name.startswith("viaduct/"):
             f.seek(12 * n + 16 * nf, 1)
             continue
@@ -363,6 +381,7 @@ with gzip.open("web/campus.gz") as f:
     assert verified == {"viaduct/南天桥", "viaduct/北天桥"}
     print("Both road crossings clear below 4.90 m in model")
 assert "二饭门前广场" in meta["tags"] and "北天桥二饭连廊" not in meta["tags"]
+assert library_checked
 assert meta["tags"]["图书馆"][2] == HEIGHT == 40.1
 trees3d = np.array(
     [

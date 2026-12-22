@@ -351,26 +351,6 @@ def core():
     from library import library
 
     library(m)
-    B = m.frame(0, 0, A)
-    for sign in [-1, 1]:
-
-        def stair(u, z):
-            return (*xy(-u, sign * 10.95, A), z)
-
-        for a, b, h in [(53.95, 58.99, 1.99), (60.68, 65.72, 4.13)]:
-            for q in np.linspace(0, 1, 8):
-                t = a + (b - a) * q
-                m.beam(stair(t, h + 2.13 * q), stair(t, h + 2.13 * q + 0.98), 0.046, 0.046, "959b9a")
-            for z in (0.38, 0.72, 1.0):
-                m.pipe([stair(a, h + z), stair(b, h + 2.13 + z)], 0.048, "949998")
-        B(-59.84, sign * 10.95, 5.1, 1.86, 0.084, 0.081, "949998")
-        B(-64.8, sign * 12.25, 2, 2.96, 0.86, 12.31, "ad6447")
-    for k in range(28):
-        s = 54.1 + k * 0.36 + (1.69 if k >= 14 else 0)
-        B(-s, 0, 0.9, 0.365, 22, 1.01 + 0.154 * k, "d9d4c4")
-        B(-s + 0.164, 0, 1.88 + 0.154 * k, 0.076, 22, 0.045, "9c9181")
-    B(-59.84, 0, 0.8, 1.82, 22, 3.12, "d5d2c8")
-    B(-68.47, 0, 1.2, 5.77, 22, 4.88, sand)
     m = Mesh("block/音乐厅")
     mark("音乐厅", -120, -6, 17.78)
 
@@ -501,7 +481,7 @@ def recreation():
 
 
 def walks():
-    m = Mesh("paths")
+    m = Mesh("paths/文雍广场")
     B = m.frame(0, 0, A)
     mark("中心广场", 0, 0, 2)
     mark("月湖", -36, -112, 0.3)
@@ -524,6 +504,8 @@ def walks():
     for i in range(6):
         B(75.1 + 0.65 * i, 0, 0.02, 0.66, 24, 1.01 - 0.146 * i, "d7cdbd")
         B(75.39 + 0.65 * i, 0, 1.036 - 0.146 * i, 0.055, 24, 0.011, "918d87")
+    m = Mesh("paths")
+    B = m.frame(0, 0, A)
     B(198, 0, -0.09, 239, 62, 0.258, "d8d3c5")
     for i in range(80, 318, 3):
         B(i, 0, 0.173, 0.076, 62, 0.011, "a29e95")

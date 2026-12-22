@@ -1,7 +1,7 @@
 """Ground contact shade and offline geometry checks. Only shade ships with the map."""
 
 from terrain import *
-from library import PORTICO
+from library import PORTICO, stair_slabs
 from field_details import second_xy
 from bridges import court_fence, court_row, north_foot, northXY, southXY, south_exit_xy
 from teaching import WELL, CENTER, BAY, NORTH, SOUTH
@@ -37,11 +37,8 @@ for j in range(6):
     fill(height, arc(0, 0, 55.72 + j * 0.68, 56.4 + j * 0.68, A - 0.458, A + 0.458), round(39 - j * 3.14))
 for j in range(6):
     fill(height, axial(rect(75.1 + j * 0.65, 0, 0.65, 24)), round(20.6 - 2.92 * j))
-for j in range(28):
-    s = 54.1 + j * 0.36 + (1.69 if j >= 14 else 0)
-    fill(height, axial(rect(-s, 0, 0.41, 22)), round(38.1 + 3.08 * j))
-fill(height, axial(rect(-59.84, 0, 1.82, 22)), 78)
-fill(height, axial(rect(-68.47, 0, 5.77, 22)), 122)
+for a, b, top in stair_slabs():
+    fill(height, axial(rect(-(a + b) / 2, 0, b - a, 22)), round(top * 20))
 fill(height, axial(rect(22.7, 0, 3.5, 11)), 47)
 short_bridge = line(L([(36, 25), (68, 46)]), 6)
 fill(height, short_bridge, 8)

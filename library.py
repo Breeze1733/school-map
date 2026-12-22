@@ -8,14 +8,14 @@ HEIGHT = 40.1
 FRONT = 67.5
 REAR_ROOF = 125.63
 SKYLIGHT = (90.68, 102.58)
-PORTICO = [xy(-61, v, A) for v in (-9, -3, 3, 9)]
+PORTICO = [xy(-61, v, A) for v in (-9.34, -3.52, 3.52, 9.34)]
 CORNICE = 28.4
-stone = "bb7855"
+stone = "a77869"
 reveal = "875239"
 pale = "dcded4"
 steel = "576668"
 glass = "304957"
-shade = "233d49"
+shade = "22313e"
 
 
 def sector(a, b, r, R):
@@ -35,54 +35,169 @@ def screen(B, x, z, w, h, n, sign=1):
         B(x + sign * 0.21, 0, z + j * h / round(h / 0.96), 0.18, w, 0.072, "384851")
 
 
+# 2022 plaza aerial, native crop (1340,779)..(1890,1159). Repeated
+# nosings below and above the column bases have different counts. Keep
+# the shared endpoints exact even if a survey later changes either count.
+APRON, THRESHOLD = 1.962, 6.08
+LANDING = APRON + (THRESHOLD - APRON) * 18 / 32
+FLIGHTS = [(53.92, 59.68, APRON, LANDING, 18), (61.74, 66.22, LANDING, THRESHOLD, 14)]
+paving = "c4c0ba"
+
+
+def stair_slabs():
+    for start, end, low, high, count in FLIGHTS:
+        step = (end - start) / count
+        for j in range(count):
+            yield start + step * j, start + step * (j + 1), low + (high - low) * (j + 1) / count
+    yield FLIGHTS[0][1], FLIGHTS[1][0], LANDING
+    yield FLIGHTS[1][1], 70.2, THRESHOLD
+
+
+def stairs(m):
+    B = m.frame(0, 0, A)
+    for a, b, top in stair_slabs():
+        B(-(a + b) / 2, 0, top - 0.29, b - a, 22, 0.29, paving)
+        if b - a < 0.5:
+            B(-a - 0.017, 0, top - 0.028, 0.054, 22.01, 0.03, "ada9a3")
+    # Sloping soffit and exposed edges, visible obliquely from the plaza.
+    # The short upper run clears the ground. Keep a recessed backing wall.
+    B(-66.76, 0, 1.88, 1.08, 21.94, THRESHOLD - 2.08, reveal)
+    B(-60.72, 0, 1.9, 2.09, 21.94, LANDING - 2.15, reveal)
+    for a, b, low, high, count in FLIGHTS:
+
+        def edge(u, v, z):
+            return (*xy(-u, v, A), z)
+
+        m.quad(
+            edge(a, -11, low - 0.43),
+            edge(b, -11, high - 0.43),
+            edge(b, 11, high - 0.43),
+            edge(a, 11, low - 0.43),
+            "837975",
+        )
+        for s in (-1, 1):
+            v = 11 * s
+            m.quad(
+                edge(a, v, low - 0.43),
+                edge(a, v, low - 0.14),
+                edge(b, v, high - 0.14),
+                edge(b, v, high - 0.43),
+                paving,
+            )
+            for j in range(0, count, 2):
+                h = low + (high - low) * (j + 1) / count
+                t = a + (j + 0.5) * (b - a) / count
+                m.beam(edge(t, s * 10.91, h), edge(t, s * 10.91, h + 0.98), 0.026, 0.026, steel)
+            for z in (0.29, 0.49, 0.69, 1.01):
+                m.pipe(
+                    [edge(a, s * 10.91, low + z), edge(b, s * 10.91, high + z)],
+                    0.036 if z > 1 else 0.018,
+                    "939da0",
+                )
+    for s in (-1, 1):
+        for a, b, z in list(stair_slabs())[-2:]:
+            for h in (0.29, 0.49, 0.69, 1.01):
+                B(-(a + b) / 2, 10.91 * s, z + h - 0.026, b - a, 0.053, 0.052, "939da0")
+            for t in np.linspace(a, b, ceil(b - a) + 1):
+                B(-t, 10.91 * s, z, 0.05, 0.05, 1.01, steel)
+
+
 def entrance(m):
     B = m.frame(0, 0, A)
-    # Recessed two-storey entrance and the four round piers in the aerial.
-    B(-70.45, 0, 6, 1.34, 26.8, 9.16, shade)
-    for j in range(-9, 10):
-        B(-69.72, j * 1.39, 6.07, 0.18, 0.087, 8.48, "93a5a2")
-    for z in (6.12, 8.58, 9.06, 10.85, 12.65, 14.39):
-        B(-69.68, 0, z, 0.14, 25.2, 0.094, steel)
-    for v in (-6.95, 0, 6.95):
-        B(-69.53, v, 6.09, 0.21, 4.17, 2.69, "395665")
-        B(-69.28, v, 8.73, 0.89, 4.4, 0.21, "bfc1ba")
-        for t in np.linspace(-2.08, 2.08, 5):
-            B(-69.37, v + t, 6.09, 0.19, 0.082, 2.67, pale)
-            if abs(t) < 1.6:
-                for off in (-0.116, 0.116):
-                    B(-69.243, v + t + off, 6.84, 0.07, 0.053, 0.81, "d2d5cf")
-    for sign in (-1, 1):
-        B(-67.3, 12.4 * sign, 2, 6.9, 0.91, 13.5, stone)
-    # Deep tiled eaves and exposed trusses on the canopy.
-    B(-64.05, 0, 14.28, 11.7, 25.66, 0.87, stone)
-    B(-64.05, 0, 15.15, 11.57, 25.51, 0.08, "a07865")
-    for i in range(-16, 17):
-        B(-58.187, i * 0.77, 14.28, 0.033, 0.022, 0.87, reveal)
+    stairs(m)
+    # Recessed glazed wall behind the two side galleries and central doors.
+    B(-70.37, 0, THRESHOLD, 0.64, 33.4, 9.04, shade)
+    for j in range(-12, 13):
+        B(-69.98, j * 1.38, THRESHOLD, 0.16, 0.066, 8.87, steel)
+    for h in (6.12, 8.79, 10.37, 12.38, 14.6):
+        B(-69.96, 0, h, 0.16, 33.2, 0.085, steel)
+    B(-69.94, 0, 7.33, 0.09, 24.6, 0.105, "2e566a")
+    B(-69.86, 0, 6.09, 0.16, 4.16, 2.68, glass)
+    for h in (6.1, 8.68):
+        B(-69.72, 0, h, 0.13, 4.2, 0.1, "79858a")
+    for j in range(-2, 3):
+        B(-69.73, j * 1.035, 6.09, 0.13, 0.066, 2.64, steel)
+        if j in (-1, 1):
+            for off in (-0.105, 0.105):
+                B(-69.62, j * 1.035 + off, 6.81, 0.068, 0.038, 0.84, pale)
+    # Vertical frames flank the central entrance. Keep the side panels glazed.
+    for s in (-1, 1):
+        B(-69.73, 4.82 * s, 6.08, 0.24, 0.59, 6.24, "343a3e")
+        B(-69.77, 2.53 * s, 6.08, 0.19, 0.86, 2.04, "2a3236")
+        B(-69.65, 2.53 * s, 6.17, 0.046, 0.74, 1.86, "76888b")
+        B(-69.79, 7.92 * s, 8.54, 0.12, 1.37, 0.073, steel)
+        B(-66.8, 12.32 * s, 1.93, 7.1, 0.9, 10.44, stone)
+        for z in (6.04, 10.38):
+            B(-68.16, 14.45 * s, z - 0.55, 4.08, 7.1, 0.55, "989d9c")
+        # Openings below the low wall flanking the entrance.
+        B(-66.54, 17.14 * s, 4.93, 1.2, 8.76, 1.14, stone)
+        for j in range(7):
+            B(-66.54, (13.09 + 1.33 * j) * s, 0.16, 1.2, 0.64, 4.77, stone)
+    # Lower piers stand on the intermediate landing. A separate, recessed
+    # row rises through the BACK of the canopy to the curved lintel.
     for x, y in PORTICO:
-        m.beam((x, y, 3.7), (x, y, 14.3), 0.52, 0.52, pale, 20)
-        m.beam((x, y, 3.64), (x, y, 4.1), 0.67, 0.61, "b2aba1", 16)
+        m.beam((x, y, LANDING), (x, y, 12.36), 0.52, 0.52, pale, 36)
+        m.beam((x, y, 12.21), (x, y, 12.38), 0.55, 0.6, "9b9a95", 32)
+        m.beam((x, y, 12.12), (x, y, 12.22), 0.53, 0.54, "5a564d", 32)
+    for v in (-10.32, -3.44, 3.44, 10.32):
+        x, y = xy(-67.4, v, A)
+        m.beam((x, y, 13.34), (x, y, 15.14), 0.49, 0.49, pale, 32)
+    B(-64.05, 0, 12.34, 11.7, 25.66, 1.03, stone)
+    B(-64.05, 0, 12.32, 11.57, 25.52, 0.03, "826052")
+    B(-64.05, 0, 13.37, 11.54, 25.51, 0.04, "927e72")
     for t in np.linspace(-12.36, 12.36, 9):
-        B(-63.7, t, 15.23, 10.8, 0.13, 0.16, "aaa196")
-        m.beam((*xy(-58.57, t, A), 15.29), (*xy(-67.61, t, A), 16.46), 0.053, 0.053, "aaaca5")
-    for u in (-59.4, -62.7, -65.6):
-        B(u, 0, 15.34, 0.081, 24.9, 0.071, steel)
+        B(-63.66, t, 13.41, 10.6, 0.22, 0.17, "ad9180")
+        m.beam((*xy(-58.52, t, A), 13.48), (*xy(-67.61, t, A), 14.5), 0.069, 0.069, "b6ab9e")
+    # Two horizontal rails and a row of closely spaced vertical pickets.
+    for v in np.linspace(-12.55, 12.55, 209):
+        B(-58.56, v, 13.41, 0.025, 0.024, 0.79, "bec2be")
+    for u in (-58.56, -68.81):
+        for v in np.linspace(-12.55, 12.55, 17):
+            B(u, v, 13.4, 0.04, 0.045, 0.92, steel)
+        for z in (13.46, 14.17, 14.31):
+            B(u, 0, z, 0.054, 25.16, 0.05, "a3a9ab")
     tags["图书馆正门"] = [*xy(-66, 0, A), 8]
+
+
+def window_bays(m, a, b, z, H, floor):
+    # One narrow opening BETWEEN pairs, not one on each side of
+    # every pair. The two storeys alongside the lobby shift half a bay.
+    cursor = a
+    pitch = 3.13
+    for i in range(43):
+        angle = 112.17 + i * pitch / 2
+        paired = i % 2 == (0 if floor < 2 else 1)
+        width = 1.37 if paired else 0.55
+        half = degrees(width / 2 / FRONT)
+        if angle - half < a or angle + half > b:
+            continue
+        m.skin(sector(cursor, angle - half, FRONT, FRONT + 0.6), z + H - 0.64, stone, z + 1.08)
+        cursor = angle + half
+        B = polar(m, angle)
+        B(FRONT + 0.39, 0, z + 1.08, 0.09, width + 0.05, H - 1.72, shade)
+        for s in (-1, 1):
+            B(FRONT + 0.291, s * (width / 2 - 0.023), z + 1.08, 0.115, 0.052, H - 1.72, "3b4146")
+        if paired:
+            B(FRONT + 0.12, 0, z + 1.08, 0.37, 0.20, H - 1.72, "e4e7e8")
+        B(FRONT + 0.15, 0, z + 1.08, 0.46, width, 0.059, "967364")
+        B(FRONT + 0.28, 0, z + 2.31, 0.093, width, 0.038, steel)
+        B(FRONT + 0.27, 0, z + H - 0.71, 0.135, width, 0.07, "313338")
+    m.skin(sector(cursor, b, FRONT, FRONT + 0.65), z + H - 0.64, stone, z + 1.08)
 
 
 def facade(m):
     # Narrow slit, paired lights with a pale centre mullion, narrow slit.
     # Look into the real openings, rather than painting windows on the wall.
     lo, hi = 108.9, 178.62
-    lower = sector(lo, hi, FRONT + 0.52, 90.72).difference(axial(box(-70, -13.2, -55, 13.2)))
+    lower = sector(lo, hi, FRONT + 0.52, 90.72).difference(axial(box(-70.2, -16.8, -55, 16.8)))
     m.skin(lower, 14.69, shade, 5.87)
     m.skin(sector(lo, hi, FRONT + 0.52, 90.72), CORNICE, shade, 14.68)
-    pitch = (177.56 - 111.91) / 21
     H = (CORNICE - 5.88) / 5
     for floor in range(5):
         z = 5.88 + floor * H
         lobby = floor < 2
         balcony = floor >= 3
-        spans = [(lo, 137.12), (159.91, hi)] if lobby else [(lo, hi)]
+        spans = [(lo, 134.47), (162.63, hi)] if lobby else [(lo, hi)]
         for start, end in spans:
             if balcony:
                 # Open balcony spans the top two storeys.
@@ -92,26 +207,7 @@ def facade(m):
             for a, b in spans_here:
                 for bottom, top in ((z, z + 1.08), (z + H - 0.64, z + H)):
                     m.skin(sector(a, b, FRONT, FRONT + 0.63), top, stone, bottom)
-                for h in (z + 0.24, z + H - 0.035):
-                    m.skin(sector(a, b, FRONT - 0.019, FRONT + 0.01), h + 0.023, "93583f", h)
-                cursor = a
-                for j in range(21):
-                    t = 111.91 + pitch * (j + 0.5)
-                    for dt, width in ((-0.95, 0.45), (0, 0.98), (0.95, 0.45)):
-                        angle = t + dt
-                        l = angle - degrees(width / 2 / FRONT)
-                        r = angle + degrees(width / 2 / FRONT)
-                        if l < a or r > b:
-                            continue
-                        m.skin(sector(cursor, l, FRONT, FRONT + 0.6), z + H - 0.64, stone, z + 1.08)
-                        B = polar(m, angle)
-                        B(FRONT + 0.29, 0, z + 1.08, 0.13, width + 0.08, H - 1.72, shade)
-                        if dt == 0:
-                            B(FRONT + 0.033, 0, z + 1.08, 0.23, 0.139, H - 1.72, pale)
-                        B(FRONT + 0.16, 0, z + 1.09, 0.4, width, 0.055, "d79d78")
-                        B(FRONT + 0.19, 0, z + H - 1.23, 0.08, width, 0.06, "50676b")
-                        cursor = r
-                m.skin(sector(cursor, b, FRONT, FRONT + 0.65), z + H - 0.64, stone, z + 1.08)
+                window_bays(m, a, b, z, H, floor)
     # Full-height reveals on the inset gallery. The parapet is open.
     F = polar(m, 115.68)
     F(67.24, 0, 19.35, 0.19, 8.52, 9.04, shade)
@@ -147,6 +243,20 @@ def facade(m):
 
 def roof(m):
     # Plan lines 36595..36602 and 36793..36798 locate two open radial grids.
+    # Recessed rooms and the open roof gallery behind the row of round piers.
+    # Stop at the solid ends. The side roof returns to the lower west wing.
+    for j in range(11):
+        a = 121.4 + 4.75 * j
+        m.skin(sector(a, a + 4.75, 75.8, 82.63), 33.66, stone if j % 2 else shade, CORNICE)
+        if j % 2 == 0:
+            for angle in np.linspace(a + 0.13, a + 4.62, 6):
+                polar(m, angle)(75.74, 0, CORNICE, 0.15, 0.075, 5.21, steel)
+            for z in (29.49, 31.21, 32.87):
+                m.skin(sector(a, a + 4.75, 75.65, 75.86), z + 0.068, steel, z)
+    for z in (28.64, 28.94, 29.25):
+        m.skin(sector(109, 178.55, 67.67, 67.72), z + 0.048, steel, z)
+    for a in np.linspace(109, 178.55, 53):
+        polar(m, a)(67.71, 0, CORNICE, 0.045, 0.051, 0.91, "8e9393")
     for a, b, r, R, z in [(107.1, 188, FRONT, 82.7, 34.27), (124.28, 165, 110.2, REAR_ROOF, HEIGHT)]:
         front = r < 100
         edge, inner = (69.8, 75.55) if front else (117.72, 123.5)
@@ -156,7 +266,13 @@ def roof(m):
         for t in np.linspace(a + 0.64, b - 0.64, 19 if front else 11):
             B = polar(m, t)
             if front:
-                B(68.54, 0, CORNICE, 0.81, 0.86, z - CORNICE - 0.59, pale)
+                x, y = xy(68.54, 0, radians(t))
+                if t < 108.9:
+                    B(74.99, 0, 5.87, 15.06, 1.01, z - 6.47, stone)
+                elif t > 186.46:
+                    m.beam((x, y, 22.87), (x, y, z - 0.59), 0.45, 0.45, pale, 24)
+                elif t < 178.62:
+                    m.beam((x, y, CORNICE), (x, y, z - 0.59), 0.45, 0.45, pale, 24)
             B((r + R) / 2, 0, z - 0.81, R - r, 0.34, 0.23, pale)
         for t in (a, b):
             polar(m, t)((r + R) / 2, 0, z - 0.65, R - r, 0.54, 0.65, stone)
@@ -228,11 +344,7 @@ def library(m):
     west_wing(m)
     # Stacked white spandrels at the shorter wing and the inscription pier.
     B = polar(m, 183)
-    B(70, 0, 1.68, 7.9, 7.86, 32.49, "945d48")
-    for j in range(10):
-        B(66.036, -3.55 + j * 0.784, 1.7, 0.06, 0.021, 32.39, "744332")
-    for z in np.arange(2.43, 34, 0.795):
-        B(66.02, 0, z, 0.061, 7.81, 0.022, "744332")
+    B(70, 0, 1.68, 7.9, 7.86, 32.49, stone)
 
 
 def music_link(m):

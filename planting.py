@@ -9,7 +9,7 @@ def plantings(plant, trees):
 
     for tree in court_plants:
         plant(*tree)
-    m = Mesh("planting/行道树池")
+    m = Mesh("planting/广场树池")
     avoid = join(
         [
             *blocks,
@@ -40,6 +40,7 @@ def plantings(plant, trees):
         m.cuboid(x, y, z, w + 0.26, w + 0.26, 0.39, "c0bbae", a)
         m.cuboid(x, y, z + 0.39, w, w, 0.17, "5a742d", a)
         sow(x, y, z + 0.52, 2.26 if hypot(x, y) < 53 else 3.54, 1)
+    m = Mesh("planting/行道树池")
     for kind in ["树冠", "04-名木古树分布"]:
         for i, x, y, w in specimens[kind]:
             if w < 1.82 or not clear(Point(x, y)):
