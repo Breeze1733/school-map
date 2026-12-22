@@ -1,6 +1,7 @@
 """Continuous campus in metres, XY east/north, Z up. No scenery outside the data layers."""
 
 from terrain import *
+import residence_fronts as fronts
 from shapely.affinity import scale
 
 r = random.Random(933)
@@ -25,9 +26,10 @@ def source_road():
 
     import residence_slope as slope
 
+    fronts.build()
     passage()
     slope.approach()
-    drops = kerb_cuts().union(ROUTE).union(slope.APRON)
+    drops = kerb_cuts().union(ROUTE).union(slope.APRON).union(fronts.MOUTH)
     from roadside import crossing_sites, mark_crossings, teaching_light
 
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
@@ -119,7 +121,10 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
     c = c or r.choice(["b56641", "aa5339", "b15735", "be6744", "b7603c"])
     dorm = kind == "dorm"
     step = (h - base) / n
-    m.skin(g, h, "b6b4ab", base - 0.24, c)
+    split = key == "D5 教师宿舍"
+    if split:
+        m.skin(g.difference(fronts.RECESS), 3.2, chalk, -0.24, chalk)
+    m.skin(g, h, "b6b4ab", 3.2 if split else base - 0.24, c)
     m.skin(g.buffer(0.32, join_style=2, mitre_limit=2), h + 0.29, "bfbbae", h - 0.12, chalk)
     rim0 = g.difference(g.buffer(-0.31))
     m.skin(rim0, h + 0.86, sand, h + 0.26, "e5e1d5")
@@ -142,8 +147,9 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
             and 10 < abs(Y - (167.54 + 88 * (int(key[1]) - 1))) < 13
         )
         gallery = dorm or inside or court
+        recessed = split and Y > 226 and X < -406
         face = "e2e4df" if inside else "b76b4e" if kind == "class" else c
-        for j in range(n):
+        for j in range(int(recessed), n):
             z = base + j * step
             B(0, -0.07, z + 0.74, w - 0.54, 0.18, step - 1.52, "3a5863" if j % 3 else glass)
             if not gallery:
@@ -162,15 +168,16 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
                 B(0, -0.167, z + step * 0.68, w - 0.58, 0.16, 0.098, "94a4a2")
         for k in range(bays + 1):
             u = k * d - w / 2
-            B(u, -0.18, base, 0.38 if k not in (0, bays) else 0.65, 0.54, h - base, face)
+            foot = 3.2 if recessed else base
+            B(u, -0.18, foot, 0.38 if k not in (0, bays) else 0.65, 0.54, h - foot, face)
             if gallery:
-                B(u, -1.27, base, 0.36 if dorm else 0.46, 0.45, h - base, chalk if not dorm or k % 3 else c)
+                B(u, -1.27, foot, 0.36 if dorm else 0.46, 0.45, h - foot, chalk if not dorm or k % 3 else c)
                 if dorm and k % 2 == 1:
                     for j in range(1, n):
                         B(u + 0.61, -0.52, base + 0.51 + j * step, 0.84, 0.63, 0.64, "e5e1cf")
                         B(u + 0.61, -0.846, base + 0.62 + j * step, 0.65, 0.033, 0.38, "789092")
             if k < bays:
-                B(u + d / 2, -0.182, base + 0.32, 0.095, 0.145, h - base - 0.61, "9caaa7")
+                B(u + d / 2, -0.182, foot + 0.32, 0.095, 0.145, h - foot - 0.61, "9caaa7")
                 if not gallery:
                     for f in (0.27, 0.73):
                         B(u + d * f, -0.173, base + 0.7, 0.048, 0.092, h - base - 1.46, "747e80")
@@ -272,6 +279,7 @@ def precincts():
         g = shape(j)
         building(key, g, 34.7, 11, "dorm")
         m = layers3["block/" + key]
+        m.foundation = g
         X, Y, U, V = g.bounds
         m.cuboid(U - 1.91, V - 9.24, 0.19, 7.15, 14.48, 35.01, "dadcd5")
         for i in [-1, 1]:

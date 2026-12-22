@@ -15,6 +15,7 @@ from terrain import roads, slip, water, drive
 from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR, RETURNS, CENTRES, EDGES, SOUTH, NORTH
 from entrances import entries, CURB
 import residence_slope as slope
+import residence_fronts as fronts
 import shapely as sh
 
 # Internal reconstruction error only. Samples on the same run are correlated.
@@ -42,7 +43,13 @@ with gzip.open("web/campus.gz") as f:
     assert 0 <= grid.min() <= grid.max() < 20
     floors = data["floors"]
     expected = {e.layer: e for e in entries}
-    assert set(data["thresholds"]) == set(expected) | {"entry/C8", slope.STAIRS}
+    assert set(data["thresholds"]) == set(expected) | {
+        "entry/C8",
+        slope.STAIRS,
+        fronts.C4,
+        fronts.D5,
+        fronts.RAMP,
+    }
     assert set(floors) == {name for name, n, nf in meta["mesh"] if name.startswith("block/")}
     wings = data["wings"]
     assert set(wings) == {f"block/C{i} 宿舍" for i in range(1, 18)}
@@ -62,6 +69,7 @@ with gzip.open("web/campus.gz") as f:
     )
     route_found = False
     split_approach = set()
+    frontage = {fronts.C4, fronts.D5, fronts.RAMP, "paths/D5车道"}
     for name, n, nf in meta["mesh"]:
         v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3)
         faces = np.frombuffer(f.read(nf * 16), "<u4").reshape(-1, 4)
@@ -103,6 +111,35 @@ with gzip.open("web/campus.gz") as f:
                 ends = level(grid, np.array([[-595, y], [-444, y]]))
                 assert ends[1] - ends[0] > 1.5
                 print(name, "clearance above paving", round(clearance, 2), "west/east ground", ends)
+        if name in frontage:
+            frontage.remove(name)
+            if name == "paths/D5车道":
+                road_edge = sh.distance(sh.points(v[:, :2]), drive.boundary) < 0.002
+                edge = v[road_edge & (v[:, 2] > -0.06), 2]
+                assert len(edge) and np.max(abs(edge + 0.012)) < 0.002
+            elif name == fronts.RAMP:
+                # The visible descending face must clear the cut, including
+                # its lower end where the two retaining walls meet the back.
+                tri = v[faces[faces[:, 3] == meta["colors"].index("676561"), :3]]
+                assert len(tri) == 2
+                corners = tri.reshape(-1, 3)
+                y, z = np.unique(corners[:, 1]), np.unique(corners[:, 2])
+                assert len(y) == len(z) == 2
+                assert np.allclose(corners[:, 2], np.interp(corners[:, 1], y, z))
+                assert 0.1 < np.ptp(z) / np.ptp(y) < 0.2
+                xs, ys = np.meshgrid(np.linspace(fronts.WEST, fronts.EAST, 7), np.linspace(*y, 41))
+                ground = level(grid, np.column_stack([xs.ravel(), ys.ravel()]))
+                assert np.all(ground < data["thresholds"][name] + np.interp(ys.ravel(), y, z))
+            else:
+                tri = v[faces[faces[:, 3] == meta["colors"].index(fronts.STONE), :3]]
+                horizontal = tri[np.ptp(tri[:, :, 2], axis=1) < 0.0001]
+                top = horizontal[horizontal[:, 0, 2] > 0]
+                # Ignore the underside of D5's separate stone caps.
+                top = top[np.cross(top[:, 1] - top[:, 0], top[:, 2] - top[:, 0])[:, 2] > 0]
+                steps = np.unique(top[:, 0, 2].round(3))
+                count = fronts.C4_COUNT if name == fronts.C4 else sum(fronts.D5_COUNTS)
+                assert len(steps) == count and np.allclose(np.diff(steps), fronts.STEP), (name, steps)
+                print(name, "model treads", len(steps))
         if name == "entry/C8":
             assert v[:, 0].max() < ROUTE.bounds[0]
             foot = level(grid, np.array([[DOOR - 9.83, 375.48]]))[0]
@@ -206,7 +243,7 @@ with gzip.open("web/campus.gz") as f:
             assert crossings.difference(asphalt).area < 0.01
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
-assert not stairs and not expected and route_found
+assert not stairs and not expected and route_found and not frontage
 assert split_approach == {slope.STAIRS, "paths/C10-C11"}
 assert floors["block/C10 宿舍"] > floors["block/C12 宿舍"]
 # Test the actual terrain on the two sides as well as the building metadata.

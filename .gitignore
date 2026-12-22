@@ -45,6 +45,8 @@
 /study/*
 !/study/walkcheck.py
 !/study/gradecheck.py
+!/study/residencecheck.py
+!/study/residences.md
 !/study/stair_edges.py
 !/study/map.cjs
 !/study/references.md

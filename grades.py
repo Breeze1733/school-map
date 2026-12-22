@@ -12,6 +12,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from entrances import entries
 import residence_slope as slope
+import residence_fronts as fronts
 from residence_site import STAIR_BASE, DOOR, CLEAR
 from shapely import Polygon, union_all
 from shapely.ops import nearest_points
@@ -32,6 +33,27 @@ def road_field(rows):
     xy = np.column_stack((X0 + x.ravel() * 8, Y0 + y.ravel() * 8))
     coarse = fit(xy).reshape(x.shape)
     return zoom(coarse, (NY / y.shape[0], NX / x.shape[1]), order=3).clip(0, 16).astype("f")
+
+
+def residence_field(field, rows):
+    """Fit local residuals so denser samples here don't reshape the teaching district."""
+    extra = json.loads(Path("source/residence-levels.json").read_text())
+    samples = np.array([r[1:] for r in rows + extra])
+    xy = samples[:, :2]
+    residual = samples[:, 2] + 0.5 - level(field, xy)
+    # The north perimeter is an independent pass. Preserve its relative
+    # profile, estimating a single intercept against the previous surface.
+    north = np.array([sid[16:20] == "1257" for sid, *_ in rows + extra])
+    residual[north] -= residual[north].mean()
+    fit = RBFInterpolator(xy, residual, smoothing=65)
+    # Fade back to the campus field beyond the residence streets.
+    j, i = np.mgrid[:NY, :NX]
+    grid = np.column_stack([X0 + i.ravel() * STEP, Y0 + j.ravel() * STEP])
+    distance = cKDTree(xy[len(rows) :]).query(grid, distance_upper_bound=120)[0]
+    near = np.isfinite(distance)
+    t = np.clip((120 - distance[near]) / 65, 0, 1)
+    field.ravel()[near] += fit(grid[near]) * t**2 * (3 - 2 * t)
+    np.clip(field, 0, 16, out=field)
 
 
 def paint(grid, shape, value):
@@ -91,6 +113,7 @@ def approach_level(road, shape, axes):
 def build_levels(meshes):
     rows = json.loads(Path("source/road-levels.json").read_text())
     road = road_field(rows)
+    residence_field(road, rows)
     # Preserve the continuous field through the two passages. Otherwise
     # the C8 landing and the level court pads tug the two edges apart.
     corridor = np.zeros_like(road, "uint8")
@@ -109,6 +132,7 @@ def build_levels(meshes):
     # Keep roofs, athletics tracks and the pool horizontal. Use upper walls
     # to exclude low paving, fences and detached landscaping in block layers.
     footprints = []
+    towers = {}
     entrances = {
         "deck/一饭前阶",
         "deck/商铺外梯",
@@ -124,6 +148,9 @@ def build_levels(meshes):
     footprints.append(disk(0, 0, 58, 64))
 
     for name, m in meshes.items():
+        if hasattr(m, "foundation"):
+            towers[name] = m.foundation
+            continue
         if name in raised or name in housing:
             continue
         if name in entrances or name.startswith("block/"):
@@ -154,6 +181,14 @@ def build_levels(meshes):
         paint(pads, shape, z)
     # The long residence blocks span sloping terrain. Keep separate rigid
     # storeys for each wing, and leave courtyards and open bays on grade.
+    # Use the actual stepped outlines of the five towers. Their former
+    # buffered hulls also flattened the verges and the recesses between bays.
+    tower_levels = {}
+    for name, outline in towers.items():
+        edge = sh.get_coordinates(outline.exterior.segmentize(2))
+        z = round(float(np.median(level(road, edge))), 2)
+        tower_levels[name] = z
+        paint(pads, outline.buffer(-0.75), z)
     wings = {}
     for name, m in housing.items():
         spans = []
@@ -205,6 +240,12 @@ def build_levels(meshes):
     stair_z = round(float(level(road, np.array([[DOOR - 9.83, 375.48]]))[0]), 2)
     paint(pads, STAIR_BASE.buffer(0.98, join_style=2), stair_z)
     thresholds = {"entry/C8": stair_z, slope.STAIRS: stair_base}
+    thresholds[fronts.RAMP] = round(float(level(road, np.array([[fronts.RX, 230]]))[0]), 2)
+    # Keep the descent below the visible pavement. Both retaining walls
+    # separate the cut from the level tower foundation beside it.
+    for y in range(220, 231, STEP):
+        strip = sh.box(fronts.WEST - 0.5, y - 0.25, fronts.EAST + 0.5, y + 0.25)
+        paint(pads, strip, thresholds[fronts.RAMP] - (230 - y) * 0.17)
     for e in entries:
         loop = roads[6][0]
         approach = loop.interpolate(loop.project(sh.Point(-105, e.y)))
@@ -259,6 +300,10 @@ def build_levels(meshes):
                 floors[name] = round(float(np.median(level(metres, xy))), 2)
     for e in entries:
         floors["block/" + e.key] = round(thresholds[e.layer] + e.rise, 2)
+    floors.update(tower_levels)
+    # Anchor the flights to the finished ground, after pad transitions.
+    for name, x, y in [(fronts.C4, fronts.CX, fronts.C4_FOOT), (fronts.D5, fronts.D5_FOOT, 229.71)]:
+        thresholds[name] = round(float(level(metres, np.array([[x, y]]))[0]), 2)
     meta = dict(
         wings=wings,
         thresholds=thresholds,
