@@ -2,6 +2,7 @@
 
 from terrain import *
 from library import PORTICO
+from field_details import second_xy
 from teaching import WELL, CENTER, BAY, NORTH, SOUTH
 import cv2
 
@@ -115,6 +116,10 @@ for name, rows in meta["instances"].items():
     for x, y, z, w, a, b in rows:
         cv2.circle(walls, tuple(np.rint(coord(x, y)).astype(int)), 2, 0, -1)
 nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
+# The south entrance is sheltered by the canteen balcony, 5 m above
+# the forecourt. Exclude the exterior stair and stop short of the glazing.
+forecourt = P([second_xy(u, v) for u, v in [(1.1, -13.7), (19, -13.7), (19, -3.1), (1.1, -3.1)]])
+fill(flights, forecourt, 1)
 nav[(flights == 1) & (nav != 24)] = 0
 # Leave the raised landings open, excluding the atrium cutout and actual masonry.
 fill(nav, WELL.buffer(0.34, join_style=2), 255)

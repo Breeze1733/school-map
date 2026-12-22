@@ -31,10 +31,6 @@ def samples(name, pts):
     return len(err) == 0 and np.abs(np.diff(z)).max() < 0.55
 
 
-def nflight(pts):
-    return [northXY(*mix(a, b, f)) for a, b in zip(pts, pts[1:]) for f in np.arange(0, 1, 0.02)]
-
-
 ok = [
     samples("south", [southXY(s, 0) for s in np.arange(0.25, 139.6, 0.2)]),
     samples("north", [northXY(s, 0) for s in np.arange(north_start + 0.25, north_end, 0.2)]),
@@ -44,7 +40,9 @@ for t in (-2.1, 0, 2.1):
     ok.append(
         samples("south west", [southXY(s, t) for s in np.arange(south_end - 1, south_foot - 0.2, 0.12)])
     )
-    ok.append(samples("north west", nflight([(114, t), (121.6, t), (126, t), (north_foot - 0.2, t)])))
+    ok.append(
+        samples("north west", [northXY(s, t) for s in np.arange(north_end - 1, north_foot - 0.2, 0.12)])
+    )
     for xy0, start, end in [(southXY, 0, 139.78), (northXY, north_start, north_foot)]:
         for s, d in [(start, 1), (end, -1)]:
             route = [xy0(s + d * u, t) for u in np.arange(-4.0, 4.1, 0.125)]
@@ -164,22 +162,33 @@ for x, y, a, w in entrances():
         assert (nav == 0).all() and min(z[0], z[-1]) >= 0.15 and z[len(z) // 2] < 0.05
         assert np.abs(np.diff(z)).max() < 0.12
 
-# Follow both edges of the canteen turn through the short stair to the
-# glazed entrance. The side paths converge just outside the double doors.
+# From the west stairs turn towards the canteen only after reaching grade.
+# Check both the raster and actual bridge solids, including the former spur.
 from bridgeheads import plaza_exit, paving
+from field_details import second_xy
 
 aprons = paving()
-turn_routes = []
+west_routes = []
 for lane in (-1.5, 0, 1.5):
-    route = nflight(
-        [(110.6 + lane, 0), (110.6 + lane, 10.8), (119.5 + lane, 16.55), (119.6 + 0.55 * lane, 20.8)]
-    )
-    assert samples("canteen", route)
-    turn_routes.append(route)
+    # Start the ground check half a metre beyond the last riser so
+    # the nearest raster cell is clear of the stair in all three lanes.
+    foot = northXY(north_foot + 0.5, lane)
+    plaza = L([foot, northXY(136, lane), northXY(136, 6), northXY(133 + lane, 12), northXY(132 + lane, 17)])
+    assert aprons.covers(plaza)
+    stairs = L([northXY(north_end - 1, lane), foot])
+    ground_path = L([*plaza.coords, second_xy(5.4 + lane, -3.95)])
+    route = [stairs.interpolate(d).coords[0] for d in np.arange(0, stairs.length, 0.1)]
+    start_ground = len(route)
+    route.extend(ground_path.interpolate(d).coords[0] for d in np.arange(0, ground_path.length, 0.1))
+    route.append(ground_path.coords[-1])
+    west_routes.append(route)
     levels = [ground_sample(x, y) for x, y in route]
-    assert all(k == 24 for k, _ in levels)
-    assert abs(levels[-1][1] - 5.37) < 0.04
-    assert all(h >= z for (_, h), (_, z) in zip(levels, levels[1:]))
+    assert all(k in (24, 0) for k, _ in levels)
+    assert abs(levels[0][1] - north_top) < 0.04
+    assert all(k == 0 and 0.14 < h < 0.31 for k, h in levels[start_ground:])
+    assert all(-0.46 <= z - h <= 0.11 for (_, h), (_, z) in zip(levels, levels[1:]))
+    assert ground_sample(*second_xy(5.4, -1))[0] == 255
+    print("North stairs to canteen square", lane, len(route), "samples")
 
     # Test all the way out to each road. Check paving coverage as well as
     # height, since bare grass can have the same raster value as a footway.
@@ -237,6 +246,20 @@ for index, radius in [(36602, FRONT), (36798, REAR_ROOF), (36857, SKYLIGHT[0]), 
     delta = max(abs(hypot(x, y) - radius) for x, y in points(index))
     print("Library", index, "radial difference to sheet", round(delta, 4))
     assert delta < 0.03
+
+
+def body_clearance(triangle, point, floor):
+    # Clip to walking height before projecting. A slanted roof support can
+    # pass over a shoulder even though its base is far outside the lane.
+    lo, hi = floor + 0.38, floor + 2.05
+    corners = [a[:2] for a in triangle if lo <= a[2] <= hi]
+    for a, b in zip(triangle, np.roll(triangle, 1, axis=0)):
+        for h in (lo, hi):
+            if min(a[2], b[2]) < h < max(a[2], b[2]):
+                corners.append(mix(a[:2], b[:2], (h - a[2]) / (b[2] - a[2])))
+    return sh.convex_hull(sh.multipoints(corners)).distance(Point(point))
+
+
 with gzip.open("web/campus.gz") as f:
     meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
     # Check the final exported solids, including caps, braces and piers. No
@@ -254,20 +277,29 @@ with gzip.open("web/campus.gz") as f:
         assert not sh.intersects(drive, footprint).any(), name
         if name == "viaduct/北天桥":
             # Walking heights alone miss posts and railings. Check the
-            # actual solids above each route, including both sides of the turn.
+            # actual solids above each route, including the wheel ramp.
             low_z = tris[:, :, 2].min(axis=1)
             high_z = tris[:, :, 2].max(axis=1)
             envelopes = sh.convex_hull(sh.multipoints(tris[:, :, :2]))
             tree = sh.STRtree(envelopes)
-            for route in turn_routes:
+            for route in west_routes:
                 levels = np.array([ground_sample(x, y)[1] for x, y in route])
                 steps, faces = tree.query(sh.points(route), predicate="dwithin", distance=0.24)
                 hits = (high_z[faces] > levels[steps] + 0.38) & (low_z[faces] < levels[steps] + 2.05)
-                assert not hits.any(), (np.asarray(route)[steps[hits]][:3], tris[faces[hits]][:1])
-            print("Canteen turn and doorway clear along all three routes")
+                for i, face in zip(steps[hits], faces[hits]):
+                    clearance = body_clearance(tris[face], route[i], levels[i])
+                    assert clearance > 0.24, (route[i], levels[i], tris[face], clearance)
+            print("North stairs and ground route to the square are clear")
+            gap = P([northXY(s, t) for s, t in [(104, 5), (123, 5), (123, 20), (104, 20)]])
+            assert not sh.intersects(gap, envelopes).any(), "Bridge branches over the canteen forecourt"
+            for s in range(106, 123):
+                for t in range(6, 19):
+                    assert ground_sample(*northXY(s, t))[0] != 24
+            print("No elevated spur between the north bridge and canteen")
         verified.add(name)
     assert verified == {"viaduct/南天桥", "viaduct/北天桥"}
     print("Both road crossings clear below 4.90 m in model")
+assert "二饭门前广场" in meta["tags"] and "北天桥二饭连廊" not in meta["tags"]
 assert meta["tags"]["图书馆"][2] == HEIGHT == 40.1
 trees3d = np.array(
     [

@@ -54,8 +54,19 @@ def paving():
         ]
     )
     se = P([southXY(4, -5), southXY(4, 5), (-227, 138), (-197, 127), (-190, 110), (-215, 113)])
+    # At grade the square opens up along the canteen side of the
+    # straight stair. Keep the court side clear of the basketball fence.
     nw = P(
-        [northXY(north_foot - 2, t) for t in (-5, 5)] + [(-276, 555), (-321, 572), (-336, 556), (-314, 542)]
+        [
+            northXY(north_foot - 2, -4.5),
+            northXY(north_foot - 2, 4.3),
+            northXY(114, 4.3),
+            northXY(114, 19.5),
+            northXY(148, 22),
+            (-321, 572),
+            (-336, 556),
+            (-314, 542),
+        ]
     )
     ne = P(
         [northXY(north_start + 1, t) for t in (5, -5)] + [(-145, 487), (-125, 478), (-123, 486), (-142, 495)]
@@ -195,10 +206,12 @@ def approaches():
 def north_edges(m, clean):
     # The brick apron fans into the pale court path. Cut the joints at the
     # plaza outline, without crossing the entrance to the stair flights.
-    plaza = clean.intersection(P([northXY(s, t) for s, t in [(133, -4), (183, -4), (183, 16), (133, 16)]]))
+    plaza = clean.intersection(
+        P([northXY(s, t) for s, t in [(133, -4), (183, -4), (183, 16), (114, 16), (114, 4.3), (133, 4.3)]])
+    )
     m.skin(plaza, 0.202, "bfad9b")
-    for a, b in [((s, -4), (s, 16)) for s in range(133, 184, 3)] + [
-        ((133, t), (183, t)) for t in range(-4, 17, 3)
+    for a, b in [((s, -4), (s, 16)) for s in range(115, 184, 3)] + [
+        ((114, t), (183, t)) for t in range(-4, 17, 3)
     ]:
         m.skin(line(L([northXY(*a), northXY(*b)]), 0.049).intersection(plaza), 0.207, "9d8d7e")
     # A green see-through fence follows the east verge. Leave the west

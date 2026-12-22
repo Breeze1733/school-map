@@ -272,10 +272,19 @@ def sports_edges():
                 fence(L([(p.x + dx, p.y + dy) for p in (left, right)]), 3.66)
 
 
+SECOND_CENTRE = (-290.02, 564.05)
+SECOND_ANGLE = -0.435
+
+
+def second_xy(u, v):
+    x, y = xy(u, v, SECOND_ANGLE)
+    return SECOND_CENTRE[0] + x, SECOND_CENTRE[1] + y
+
+
 def second(m):
     # South face from the 2014 school photo. Left stair climbs eastwards towards the terrace.
-    X, Y = -290.02, 564.05
-    a = -0.435
+    X, Y = SECOND_CENTRE
+    a = SECOND_ANGLE
     B = m.frame(X, Y, a)
 
     def at(u, v, z):
@@ -352,12 +361,12 @@ def second(m):
     for j in range(3):
         for k in range(3):
             B(18.22 + j * 0.44, -1.69, 13.45 + k * 0.51, 0.25, 0.16, 0.24, steel)
-    for u in [-21.8, 9.4]:
-        B(u, -11.03, 0.24, 3.86, 1.77, 0.25, "b8aca0")
-        B(u, -11.03, 0.51, 3.71, 1.53, 0.72, "527635")
-        from wings import court_plants
+    u = -21.8
+    B(u, -11.03, 0.24, 3.86, 1.77, 0.25, "b8aca0")
+    B(u, -11.03, 0.51, 3.71, 1.53, 0.72, "527635")
+    from wings import court_plants
 
-        court_plants.append((*at(u, -11.03, 0.6), 2.73, 1))
+    court_plants.append((*at(u, -11.03, 0.6), 2.73, 1))
 
 
 def medicine(m):
