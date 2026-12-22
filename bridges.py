@@ -46,14 +46,20 @@ south_end, south_foot = 126.0, 139.78
 south_base = 0.65
 south_steps = (17, 17)
 south_channel = 1.05
-north_start, north_end = -16.2, 114.8
-north_foot = north_end + 18.0
+# Keep the mapped toe fixed. The exposed stair measures roughly 24 m
+# against the four adjacent basketball courts in the BV175V8zaE3W cover.
+north_start, north_foot = -16.2, 132.8
+north_end = north_foot - 24.0
 north_width = 4.2
+# Aerial BV175V8zaE3W: the paved court edge follows the stairs and path.
+court_fence = -5.6
+court_row = (134.4, 139.5, 146.6, 152.0, 158.1, 164.6, 170.3, 176.8)
 north_top = 6.08
 # Two short level breaks seen looking down in BV1AR4y1W75i (00:40).
-# The three counts split the previous estimated total, not measured risers.
-north_steps = (14, 14, 14)
-north_tread = 0.34
+# Provisional edge counts from the aerial, in descending order. See
+# study/stair_edges.py for the three profiles and ambiguous end edges.
+north_steps = (20, 19, 20)
+north_tread = 0.36
 north_channel = 1.60
 
 
@@ -238,7 +244,7 @@ def build(southern):
     cross(d, -w, w, -0.59, 0, post)
     # Keep the clearance envelope of the two carriageways free. The crossheads
     # transfer the two longitudinal beams to individual elastomer pads.
-    supports = [17, 32, 48, 90, 106, south_end - 1.18] if southern else [5, 25, 47.5, 86.5, 104, 113]
+    supports = [17, 32, 48, 90, 106, south_end - 1.18] if southern else [5, 25, 47.5, 86.5, 104]
     for s in supports:
         x, y, z = p(s)
         a, b = p(s - 0.1), p(s + 0.1)
@@ -368,7 +374,7 @@ def flight(m, deck, at, s0, s1, z0, z1, n, w, channel, southern):
 
     rise, step = (z0 - z1) / n, (s1 - s0) / n
     ground_keep.append(line(L([at(s0, 0, 0)[:2], at(s1, 0, 0)[:2]]), 2 * w + 2))
-    strip(deck, s0, s1, -half, half, z0, z1, "88878b" if southern else "ada59e")
+    strip(deck, s0, s1, -half, half, z0, z1, "808187" if southern else "b7aca4")
     strip(m, s0, s1, -w, w, z0 - 0.49, z1 - 0.49, "9b9890")
     for side in (-1, 1):
         l, r = side * half, side * w
@@ -377,13 +383,14 @@ def flight(m, deck, at, s0, s1, z0, z1, n, w, channel, southern):
             h = z0 - rise * j
             strip(deck, a, b, l, r, h, h, "c7c1b6" if j % 2 else "c2bcb1")
             strip(m, b, b, l, r, h, h - rise, "948c80")
-            for q in (0.036, 0.078):
-                strip(m, b - q - 0.022, b - q, l, r, h + 0.008, h + 0.008, "80796e")
+            # Pale exposed noses at D4. At the north stair the shadow
+            # of the riser defines the edge, with no paired painted bands.
+            if southern:
+                strip(m, b - 0.032, b, l, r, h + 0.003, h + 0.003, "e5e2d9")
             for t in (l, r):
                 m.quad(at(a, t, h), at(b, t, h), at(b, t, h - rise - 0.49), at(a, t, h - 0.49), "b2aea4")
         # The central strip is smooth on both bridges, including the
         # narrower grey strip visible from the road at the D4 end.
-        strip(m, s0, s1, l, l - side * 0.042, z0 + 0.004, z1 + 0.004, "bfb8ad")
         if southern:
             # The wire screens follow the flights outside the handrails.
             fence = layers3["net/防护网"]
@@ -432,7 +439,17 @@ def staircase(m, deck, axis, start, end, w, top, bottom, counts, tread, channel)
         for side in (-1, 1):
             t = side * (w - 0.14)
             rail(m, at(a, t, h), at(b, t, h), post)
-            m.beam(at(a, t, h + 0.092), at(b, t, h + 0.092), 0.109, 0.109, white, 6)
+            # Carry the rectangular kerb below the rail across each break.
+            outer, inner = side * w, side * (w - 0.21)
+            for edge in (outer, inner):
+                m.quad(at(a, edge, h), at(b, edge, h), at(b, edge, h + 0.2), at(a, edge, h + 0.2), white)
+            m.quad(
+                at(a, outer, h + 0.2),
+                at(a, inner, h + 0.2),
+                at(b, inner, h + 0.2),
+                at(b, outer, h + 0.2),
+                white,
+            )
             if southern:
                 edge = side * (w - 0.04)
                 layers3["net/防护网"].quad(
@@ -486,7 +503,26 @@ def south_exit(m):
         h = 0.2 + (south_base - 0.2) * (3 - j) / 3
         v = 4 + j * 0.43
         slab(0, 4, v, v + 0.43, h, h)
-        m.beam(pt(0, v + 0.39, h), pt(4, v + 0.39, h), 0.019, 0.019, "eae5d9", 5)
+        # Small square tiles wrap around the road-facing risers. Keep the
+        # joints on the facade so they cannot change the walkable surface.
+        face = v + 0.432
+        low = h - (south_base - 0.2) / 3
+        m.quad(pt(0, face, low), pt(4, face, low), pt(4, face, h), pt(0, face, h), "c6beb1")
+        for u in np.arange(0.1, 4, 0.1):
+            m.quad(
+                pt(u, face + 0.002, low),
+                pt(u + 0.007, face + 0.002, low),
+                pt(u + 0.007, face + 0.002, h),
+                pt(u, face + 0.002, h),
+                "78736e",
+            )
+        m.quad(
+            pt(0, face + 0.002, h - 0.078),
+            pt(4, face + 0.002, h - 0.078),
+            pt(4, face + 0.002, h - 0.071),
+            pt(0, face + 0.002, h - 0.071),
+            "78736e",
+        )
     for u in np.arange(0.5, 10, 0.5):
         z = south_base + min(0, 4 - u) * (south_base - 0.205) / 6
         m.beam(pt(u, -4, z), pt(u, 4, z), 0.009, 0.009, "a49b8c", 4)
@@ -505,7 +541,7 @@ def bridges():
         ("北天桥二饭口", northXY, north_foot),
     ]:
         tags[key] = [*xy0(s, 0), 1.8]
-    tags["北天桥梯道"] = [*northXY(123.8, 0), 4.55]
+    tags["北天桥梯道"] = [*northXY((north_end + north_foot) / 2, 0), 4.55]
     tags["二饭门前广场"] = [*northXY(134, 11), 0.25]
     tags["北天桥桥面"] = [*northXY(105, 0), north_top]
     tags["南天桥桥下"] = [-302, 149, 1]

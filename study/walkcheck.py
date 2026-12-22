@@ -182,6 +182,12 @@ from field_details import second_xy
 
 aprons = paving()
 west_routes = []
+for s in court_row:
+    assert ground_sample(*northXY(s, 3.25))[0] == 255
+for s in np.arange(north_foot + 0.5, 180, 0.1):
+    for lane in (-2.1, 0, 2.1):
+        assert ground_sample(*northXY(s, lane))[0] == 0, (s, lane)
+
 for lane in (-1.5, 0, 1.5):
     # Start the ground check half a metre beyond the last riser so
     # the nearest raster cell is clear of the stair in all three lanes.
@@ -288,8 +294,8 @@ with gzip.open("web/campus.gz") as f:
     # In each exported deck the wheel ramp is a single sloping quad
     # per flight. Its vertical span exceeds any one bay on the long approach.
     ramps = {
-        "deck/南天桥": (2, south_channel, 6.1, south_base),
-        "deck/北天桥": (3, north_channel, north_top, 0.2),
+        "deck/南天桥": (south_steps, south_channel, 6.1, south_base, 4),
+        "deck/北天桥": (north_steps, north_channel, north_top, 0.2, north_width),
     }
     verified = set()
     for name, n, nf in meta["mesh"]:
@@ -300,7 +306,8 @@ with gzip.open("web/campus.gz") as f:
         ids = np.frombuffer(f.read(16 * nf), "<u4").reshape(-1, 4)[:, :3]
         tris = xyz[ids]
         if name in ramps:
-            count, width, top, bottom = ramps.pop(name)
+            counts, width, top, bottom, half_span = ramps.pop(name)
+            count = len(counts)
             slopes = tris[np.ptp(tris[:, :, 2], axis=1) > 1]
             assert len(slopes) == count * 2, name
             assert np.isclose(slopes[:, :, 2].max(), top) and np.isclose(slopes[:, :, 2].min(), bottom)
@@ -311,7 +318,18 @@ with gzip.open("web/campus.gz") as f:
             assert np.allclose(np.linalg.norm(cross, axis=1), width, atol=0.002)
             levels = np.unique(slopes[:, :, 2])
             assert len(levels) == count + 1
-            print(name, count, "flights, centre strip", width, "m")
+            # Each tread is two horizontal triangles per side. Separate
+            # them from full-width landings by the two short triangle legs.
+            flat = tris[np.ptp(tris[:, :, 2], axis=1) < 1e-5]
+            legs = np.sort(np.linalg.norm(flat - np.roll(flat, 1, axis=1), axis=2), axis=1)
+            steps = flat[(legs[:, 0] < 0.5) & np.isclose(legs[:, 1], half_span - width / 2, atol=0.002)]
+            assert len(steps) == 4 * sum(counts), name
+            for nsteps, hi, lo in zip(counts, levels[:0:-1], levels[-2::-1]):
+                treads = steps[(steps[:, 0, 2] <= hi) & (steps[:, 0, 2] > lo)]
+                heights, multiplicity = np.unique(treads[:, 0, 2], return_counts=True)
+                assert len(heights) == nsteps and (multiplicity == 4).all(), (name, heights)
+                assert np.allclose(heights[::-1], np.linspace(hi, lo, nsteps, endpoint=False), atol=1e-5)
+            print(name, counts, "model steps, centre strip", width, "m")
             continue
         low = tris[tris[:, :, 2].min(axis=1) < 4.9, :, :2]
         footprint = sh.convex_hull(sh.multipoints(low))

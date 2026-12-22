@@ -376,7 +376,8 @@ async function loadMesh(file,city){
    }
    g.setIndex(new T.BufferAttribute(index,1))
   }
-  if(name==='deck/南天桥'||name==='deck/北天桥'){
+  const bridgeDeck=name==='deck/南天桥'||name==='deck/北天桥'
+  if(bridgeDeck){
    for(let j=0;j<n;j++)if(kind[j]===9)kind[j]=13
   }
   g.setAttribute('position',new T.BufferAttribute(posAttr,3));g.setAttribute('color',new T.BufferAttribute(colors,3,true))
@@ -395,6 +396,10 @@ async function loadMesh(file,city){
   const rows=meta.instances[name]
   function put(obj){
    obj.name=name;obj.castShadow=!name.startsWith('net/')&&!name.startsWith('glazing/');obj.receiveShadow=true;scene.add(obj)
+   if(bridgeDeck||name==='relief/南天桥生活区梯脚'){
+    g.computeBoundingBox()
+    bridgeFloors.push(obj)
+   }
    if(city||name.startsWith('block/'))stands.push(obj)
    if(name.startsWith('fine/'))closeups.push(obj)
   }
@@ -424,8 +429,8 @@ async function loadMesh(file,city){
 function makePlaces(tags){
  const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z),kind,rank,alias})
  const services={
-  '南天桥体育馆口':'南桥东口 体育馆桥头 南天桥东侧','南天桥生活区口':'南桥西口 一饭桥头 南天桥西侧',
-  '北天桥网球场口':'北桥东口 网球场桥头 北天桥东侧','北天桥二饭口':'北桥西口 二饭桥头 北天桥西侧 北桥推车坡 北天桥推车槽',
+  '南天桥体育馆口':'南桥东口 体育馆桥头 南天桥东侧','南天桥生活区口':'南桥西口 一饭桥头 南天桥西侧 南天桥推车坡 南桥推车坡',
+  '北天桥网球场口':'北桥东口 网球场桥头 北天桥东侧','北天桥二饭口':'北桥西口 二饭桥头 北天桥西侧 北桥推车坡 北天桥推车坡 北天桥推车槽',
   '北天桥梯道':'北天桥台阶 北桥梯道 北天桥楼梯 北桥楼梯 北桥台阶 篮球场梯道','二饭门前广场':'二饭广场 二饭入口 二饭连接处 第二饭堂门前','北天桥桥面':'北桥桥面 北桥顶棚 北桥雨棚',
   '南天桥桥下':'南桥桥下 中环东路南段','北天桥桥下':'北桥桥下 中环东路北段',
   'A4 北阶':'教学主楼北门 北台阶 A4北门','A4 南门平台':'教学主楼南门 南广场 A4正门','A4 西翼':'教学主楼弧形西翼 A4西侧',
@@ -474,12 +479,26 @@ function groundIndex(x,y){
  const i=Math.round(1800+2*x),j=Math.round(2070-2*y)
  return i>=0&&j>=0&&i<3600&&j<3600?(j*3600+i)*4:-1
 }
+// The half-metre navigation cells are wider than a tread. Sample the
+// exported walking faces directly, including the smooth central ramps.
+const bridgeFloors=[],footRay=new T.Raycaster(V(),V(0,0,-1)),footHits=[]
+function bridgeHeight(x,y){
+ footRay.ray.origin.set(x,y,cam.far)
+ for(const mesh of bridgeFloors){
+  const box=mesh.geometry.boundingBox
+  if(x<box.min.x||x>box.max.x||y<box.min.y||y>box.max.y)continue
+  footHits.length=0
+  footRay.intersectObject(mesh,false,footHits)
+  if(footHits.length)return footHits[0].point.z
+ }
+}
 function groundZ(x,y){
  const i=groundIndex(x,y)
  if(i<0)return 0
- const z=field[i]*.05
+ const floor=walking?bridgeHeight(x,y):undefined
+ const z=floor??field[i]*.05
  // Walk on the deck when approaching from above or a ramp. Leave the street below open.
- if(field[i+1]===24 && (!walking||pos.z<z+.32))return 0
+ if((field[i+1]===24||floor!==undefined) && (!walking||pos.z<z+.32))return 0
  return z
 }
 function freeSpace(x,y){
@@ -828,9 +847,9 @@ function visit(t){
  if(t.name==='南天桥生活区口'){go(V(-363.8,193.7,2.25),2.15611,0.08637);return}
  if(t.name==='北天桥网球场口'){go(V(-143.2,491.6,2.17),-1.23529,0.06699);return}
  if(t.name==='北天桥二饭口'){go(V(-305,543.3,2.1),1.93772,0.14832);return}
- if(t.name==='北天桥梯道'){go(V(-276.12,530.65,7.83),-1.22512,-0.33285);return}
+ if(t.name==='北天桥梯道'){go(V(-270.84,530.56,7.83),-1.22542,-0.239);return}
  if(t.name==='二饭门前广场'){go(V(-298.125,540.379,2.03),0.5547,0.00229);return}
- if(t.name==='北天桥桥面'){go(V(-275.354,532.187,7.81),1.91616,-0.01078);return}
+ if(t.name==='北天桥桥面'){go(V(-270.84,530.56,7.81),1.91616,-0.01078);return}
  if(t.name==='南天桥桥下'){go(V(-293.62,123,2.16),0.0558,0.09064);return}
  if(t.name==='北天桥桥下'){go(V(-234.7,491,2.1),0.06529,0.10326);return}
  if(t.name==='南天桥'){go(V(-264,200,32),-2.59222,-0.45347);return}

@@ -3,7 +3,7 @@
 from terrain import *
 from library import PORTICO
 from field_details import second_xy
-from bridges import southXY, south_exit_xy
+from bridges import court_fence, court_row, north_foot, northXY, southXY, south_exit_xy
 from teaching import WELL, CENTER, BAY, NORTH, SOUTH
 import cv2
 
@@ -111,10 +111,15 @@ for path in ["web/region.gz", "web/campus.gz"]:
             a = np.abs(diff[:, 0, 0] * diff[:, 1, 1] - diff[:, 0, 1] * diff[:, 1, 0])
             for tri in px(xyz[a > 0.06, :, :2]):
                 cv2.fillConvexPoly(walls, tri, 0)
+# The usual tree buffer spans several metres and seals the gaps between
+# the court trees. Reserve their actual square pits below instead.
+court_centres = [northXY(s, 3.25) for s in court_row]
 for name, rows in meta["instances"].items():
     if name == "trees/shrub":
         continue
     for x, y, z, w, a, b in rows:
+        if any(hypot(x - u, y - v) < 0.01 for u, v in court_centres):
+            continue
         cv2.circle(walls, tuple(np.rint(coord(x, y)).astype(int)), 2, 0, -1)
 nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
 # The south entrance is sheltered by the canteen balcony, 5 m above
@@ -126,6 +131,16 @@ fill(flights, forecourt, 1)
 for axis, a, b in [(southXY, -3.6, 0.6), (south_exit_xy, 0, 4), (south_exit_xy, 4, 11.5)]:
     fill(flights, P([axis(u, t) for u, t in [(a, -3.5), (b, -3.5), (b, 3.5), (a, 3.5)]]), 1)
 nav[(flights == 1) & (nav != 24)] = 0
+for centre in court_centres:
+    # Select cell centres inside the pit. Rounding its four corners first
+    # can extend the blocked area by a full cell into the stair lane.
+    pit = rect(*centre, 1.26, 1.26, -0.3454)
+    i, j = np.rint(coord(*pit.centroid.coords[0])).astype(int)
+    for u in range(i - 2, i + 3):
+        for v in range(j - 2, j + 3):
+            if pit.covers(Point((u - N / 2) / scale, 135 + (N / 2 - v) / scale)):
+                nav[v, u] = 255
+fill(nav, line(L([northXY(s, court_fence) for s in (107.5, 182.2)]), 0.38), 255)
 # Leave the raised landings open, excluding the atrium cutout and actual masonry.
 fill(nav, WELL.buffer(0.34, join_style=2), 255)
 for index in range(39427, 39436):

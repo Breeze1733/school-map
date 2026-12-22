@@ -1,7 +1,7 @@
 """Aprons, roadside paving and flush kerbs at the two campus footbridges."""
 
 from terrain import *
-from bridges import northXY, north_foot, north_start, southXY, south_foot
+from bridges import court_fence, court_row, northXY, north_foot, north_start, southXY, south_foot
 
 
 # Cross only the campus roads. The north-west zebra is on the stem of
@@ -171,25 +171,17 @@ def approaches():
         m.skin(planter.buffer(-0.105), 0.63, "668743", 0.59)
         x, y = planter.centroid.coords[0]
         court_plants.append((x, y, 0.61, 1.31, 1))
-    for fn, s, d in [
-        (southXY, 0, -1),
-        (northXY, north_start, -1),
-        (northXY, north_foot, 1),
-    ]:
-        x, y = fn(s, 0)
-        X, Y = fn(s + d * 0.1, 0)
-        a = atan2(Y - y, X - x)
-        B = m.frame(x, y, a)
-        # Cut paving bands to the apron outline. Keep all lines out of tarmac.
-        for q in [0.13, 0.29, 2.1, 4.1, 6.1, 8.1]:
-            dx, dy = xy(q, 0, a)
-            m.skin(rect(x + dx, y + dy, 0.085, 9.8, a).intersection(clean), 0.201, "958e83")
-        for side in (-1, 1):
-            for i in range(3):
-                B(0.32 + i * 0.57, side * 3.57, 0.192, 0.54, 0.31, 0.024, "727975")
-                for k in range(6):
-                    B(0.13 + i * 0.57 + k * 0.072, side * 3.57, 0.216, 0.027, 0.23, 0.006, "363e43")
-            B(0.17, side * 4.08, 0.19, 0.35, 0.41, 0.31, "b7b6ae")
+    # A single joint across the light square paving at the gym. No
+    # repeated drains, posts or bands across the other bridge mouths.
+    gym = P([southXY(u, v) for u, v in [(-8, -6.3), (-8, 6.3), (0, 6.3), (0, -6.3)]]).intersection(clean)
+    m.skin(gym, 0.198, "d4cabc")
+    for u in np.arange(-7.8, 0, 0.3):
+        joint = line(L([southXY(u, v) for v in (-6.3, 6.3)]), 0.009)
+        m.skin(joint.intersection(gym), 0.202, "aba496")
+    for v in np.arange(-6.0, 6.1, 0.3):
+        joint = line(L([southXY(u, v) for u in (-8, 0)]), 0.009)
+        m.skin(joint.intersection(gym), 0.202, "aba496")
+    m.skin(line(L([southXY(-0.06, v) for v in (-4, 4)]), 0.08).intersection(gym), 0.205, "807a71")
     # Paved maintenance strips along the boulevard, on the outside of each
     # carriageway. Avoid painting across the two flared street mouths.
     g, w = roads[5]
@@ -212,16 +204,57 @@ def approaches():
 
 
 def north_edges(m, clean):
+    from wings import court_plants
+
+    # The aerial shows court surfacing extending to the fence and a paved
+    # verge between the fence and the tree row, with no strip of lawn.
+    def court_strip(t0, t1):
+        return P([northXY(s, t) for s, t in [(107.5, t0), (182.2, t0), (182.2, t1), (107.5, t1)]])
+
+    runout = court_strip(-13.8, court_fence)
+    verge = court_strip(court_fence, -3.8)
+    ground_keep.extend([runout, verge])
+    m.skin(runout, 0.12, "c57964", 0.02)
+    m.skin(verge, 0.198, "cfb595", 0.02)
+    m.skin(court_strip(court_fence - 0.11, court_fence + 0.11), 0.38, "a09583", 0.12)
+    # Square tree wells in the first shot of BV1Pg411w7fX, along the
+    # canteen side of the walk. Retain a straight clear central passage.
+    for s in court_row:
+        x, y = northXY(s, 3.25)
+        pit = rect(x, y, 1.26, 1.26, -0.3454)
+        m.skin(pit, 0.247, "cbbca6", 0.195)
+        m.skin(pit.buffer(-0.1), 0.25, "826953")
+        court_plants.append((x, y, 0.25, 2.16, 1))
+
     # The brick apron fans into the pale court path. Cut the joints at the
     # plaza outline, without crossing the entrance to the stair flights.
     plaza = clean.intersection(
-        P([northXY(s, t) for s, t in [(133, -4), (183, -4), (183, 16), (114, 16), (114, 4.3), (133, 4.3)]])
+        P(
+            [
+                northXY(s, t)
+                for s, t in [(north_foot, -4), (183, -4), (183, 16), (114, 16), (114, 4.3), (north_foot, 4.3)]
+            ]
+        )
     )
-    m.skin(plaza, 0.202, "bfad9b")
+    # BV1Pg411w7fX 00:00–00:10. The zigzag brick path in front of
+    # the stairs runs along the court. The canteen square has separate paving.
+    path = plaza.intersection(
+        P([northXY(s, t) for s, t in [(north_foot, -4), (north_foot, 4), (183, 4), (183, -4)]])
+    )
+    square = plaza.difference(path)
+    m.skin(square, 0.202, "bfad9b")
     for a, b in [((s, -4), (s, 16)) for s in range(115, 184, 3)] + [
         ((114, t), (183, t)) for t in range(-4, 17, 3)
     ]:
-        m.skin(line(L([northXY(*a), northXY(*b)]), 0.049).intersection(plaza), 0.207, "9d8d7e")
+        m.skin(line(L([northXY(*a), northXY(*b)]), 0.049).intersection(square), 0.207, "9d8d7e")
+    m.skin(path, 0.2, "d5ba93")
+    for s in np.arange(north_foot + 0.9, 183, 1.55):
+        zigzag = L([northXY(s + 0.23 * (i % 2), i * 0.32) for i in range(-13, 14)])
+        m.skin(line(zigzag, 0.32).intersection(path), 0.204, "b77e71")
+    # The exposed approach continues onto a grey path past the tennis
+    # courts (00:57–01:18). Leave the entrance flush and unobstructed.
+    tennis = L([northXY(north_start, 0), (-129, 486), (-109, 478), (-94, 474)])
+    m.skin(tennis.buffer(3.6, cap_style="flat").intersection(clean), 0.198, "bcbab4")
     # A green see-through fence follows the east verge. Leave the west
     # footway clear under the paired columns. The hydrant is at the kerb.
     for a, b in [(37, 48), (86, 99)]:
