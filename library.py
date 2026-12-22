@@ -356,10 +356,14 @@ def music_link(m):
     m.skin(bridge.buffer(0.81), 13.09, pale, 12.62)
     for i in (63777, 63788):
         a, b = points(i)
-        for t in np.arange(0.05, 1, 0.125):
-            x, y = mix(a, b, t)
-            m.cuboid(x, y, 0.33, 1.12, 1.12, 12.41, steel)
-    # The broad stair rises west from a landing by the hall entrance.
+        w = dist(a, b)
+        F = m.frame(*mix(a, b, 0.5), atan2(b[1] - a[1], b[0] - a[0]))
+        for t in np.linspace(-w / 2, w / 2, 9):
+            F(t, 0.51, 0.33, 0.085, 0.18, 12.27, steel)
+        for level in range(3):
+            for h in (0.91, 1.67, 2.43, 3.19, 3.95):
+                F(0, 0.55, level * 4.13 + h, w, 0.18, 0.058, steel)
+    # The south stair rises west, narrowing against the curved wall.
     # Outside edges 36770 / 36773 and short returns 36765 / 36766.
     a, b = points(36773)
     direction = atan2(a[1] - b[1], a[0] - b[0])
@@ -368,23 +372,41 @@ def music_link(m):
     stairs = Mesh("relief/音乐厅南阶")
     B = stairs.frame(x, y, direction)
     F = m.frame(x, y, direction)
+
+    def inner(t):
+        return -2.24 + 2.44 * (t / 9.32) ** 0.84
+
     for j in range(17):
-        B(j * 0.395 + 0.197, 0, 0.09, 0.398, 4.55, 0.21 + 0.161 * (j + 1), "bbb8ad")
-        F(j * 0.395 + 0.036, 0, 0.301 + 0.161 * (j + 1), 0.076, 4.55, 0.013, "e5e0d6")
-    B(8.03, 0, 0.17, 2.65, 4.55, 2.867, "b2ada2")
-    F(8.04, -2.31, 3.04, 2.52, 0.44, 3.34, "602f27")
-    for d in (-0.72, 0.72):
-        F(8.04 + d, -2, 3.04, 1.33, 0.23, 3.09, "88503a")
-    for sign in [-1, 1]:
+        t = j * 0.395 + 0.1975
+        width = 2.27 - inner(t)
+        center = (2.27 + inner(t)) / 2
+        B(t, center, 0.09, 0.395, width, 0.21 + 0.161 * (j + 1), "bbb8ad")
+        F(t - 0.162, center, 0.301 + 0.161 * (j + 1), 0.075, width, 0.009, "c8c3ba")
+    landing = [
+        xy(t, v, direction)
+        for t, v in [(6.715, inner(6.715)), (9.32, inner(9.32)), (9.32, 2.27), (6.715, 2.27)]
+    ]
+    from concert import SOUTH, SOUTH_DOOR, skin
+
+    left, right, h, _, _ = SOUTH_DOOR
+    sill = P([skin(SOUTH, t, h, -0.33)[:2] for t in np.linspace(left, right, 8)])
+    landing = translate(P(landing), x, y).union(sill).convex_hull
+    stairs.skin(landing, h, "b2ada2", 0.15)
+    ground_keep.append(landing)
+    for sign in (-1, 1):
 
         def pin(t, z):
-            return (x + xy(t, sign * 2.21, direction)[0], y + xy(t, sign * 2.21, direction)[1], z)
+            u, v = xy(t, inner(t) + 0.08 if sign < 0 else 2.18, direction)
+            return x + u, y + v, z
 
-        for t in np.linspace(0.24, 6.71, 7):
-            h = 0.36 + 0.4 * t
-            m.beam(pin(t, h), pin(t, h + 1.04), 0.044, 0.044, steel)
-        for h in (0.57, 0.86, 1.08, 1.38):
-            m.pipe([pin(0.07, h), pin(6.71, h + 2.686), pin(9.24, h + 2.686)], 0.044, steel)
+        run = list(np.linspace(0, 6.715, 9))
+        if sign > 0:
+            run.extend([8.0, 9.32])
+        for t in run:
+            h = 0.3 + 2.737 * min(1, t / 6.715)
+            m.beam(pin(t, h), pin(t, h + 1.04), 0.028, 0.028, steel)
+        for h in (0.64, 0.85, 1.06, 1.34):
+            m.pipe([pin(t, h + 2.737 * min(1, t / 6.715)) for t in run], 0.023, steel)
     tags["音乐厅南阶"] = [x, y, 3.4]
     ground_keep.append(translate(rect(*xy(4.3, 0, direction), 10, 5, direction), x, y))
 

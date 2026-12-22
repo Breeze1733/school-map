@@ -2,7 +2,6 @@
 
 from terrain import *
 import residence_fronts as fronts
-from shapely.affinity import scale
 
 r = random.Random(933)
 chalk = "ebe8dc"
@@ -29,14 +28,16 @@ def source_road():
     fronts.build()
     passage()
     slope.approach()
-    drops = kerb_cuts().union(ROUTE).union(slope.APRON).union(fronts.MOUTH)
+    import concert
+
+    drops = concert.ACCESS.union(kerb_cuts()).union(ROUTE).union(slope.APRON).union(fronts.MOUTH)
     from roadside import crossing_sites, mark_crossings, teaching_light
 
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
     m = Mesh("street")
     # Surface layering at the city boundary. No vertical skirt or slab.
-    m.skin(rim.difference(water), -0.058, "cbc8b8")
-    m.skin(landscape.difference(ROUTE).difference(slope.CLEAR), 0.012, "7ca760")
+    m.skin(rim.difference(water).difference(concert.CUT), -0.058, "cbc8b8")
+    m.skin(landscape.difference(ROUTE).difference(slope.CLEAR).difference(concert.CLEAR), 0.012, "7ca760")
     m.skin(water, -0.181, "318697")
     m.skin(water.buffer(0.44).difference(water), 0.17, "c6bbb0", -0.23, "9b9485")
     m.skin(border.difference(drive).difference(drops), 0.13, "c4c0af", -0.11)
@@ -352,19 +353,11 @@ def core():
 
     library(m)
     m = Mesh("block/音乐厅")
-    mark("音乐厅", -120, -6, 17.78)
-
-    def oval(z, q=0):
-        return translate(
-            rotate(scale(disk(0, 0, 1, 45), 23 + 0.167 * z + q, 15 + 0.167 * z + q), 27), -120, -6
-        )
-
-    blocks.append(oval(0))
-    from field_details import concert, auditorium
-
-    concert(m)
+    from field_details import auditorium
+    from concert import build
     from library import music_link
 
+    build(m)
     music_link(m)
     m = Mesh("block/学术大讲堂")
     g = chain(63801, 63807)
@@ -706,7 +699,9 @@ if __name__ == "__main__":
     build_entries()
     forest()
     from relief import build_relief
+    from concert import COURT, forecourt
 
+    ground_keep.append(COURT)
     build_relief()
     from closeup import garden, verge
 
@@ -721,5 +716,7 @@ if __name__ == "__main__":
         ],
     )
     from grades import build_levels
+
+    forecourt()
 
     save(levels=build_levels(layers3))

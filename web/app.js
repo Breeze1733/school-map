@@ -140,7 +140,10 @@ function addGround(){
    const axis=t=>Math.sign(t)*(abs(t)<=320?abs(t)*3:960+(abs(t)-320)*(width/2-960)/64)
    for(let i=0;i<position.count;i++){
     const x=axis(i%(n+1)-n/2),y=axis(n/2-Math.floor(i/(n+1)))
-    position.setXYZ(i,x,y,siteLevel(x,y))
+    // The campus surface already has a cut for the concert hall ramp.
+    // Keep this coarser land underlay below the opening as well.
+    const cut=x>=-135&&x<=-102&&y>=15&&y<=36
+    position.setXYZ(i,x,y,siteLevel(x,y)-(cut?3.6:0))
     uv.setXY(i,x/width+.5,y/width+.5)
    }
   }
@@ -231,7 +234,31 @@ function surfaces(city){
     float shade=clamp(.69+.33*smoothstep(.1,3.4,vSite.z),.64,1.);
     diffuseColor.rgb*=mix(shade,1.,smoothstep(45.,88.,rangeM));
    }
-   if(vWall>13.5){
+   if(vWall>19.5){
+    vec2 p=vSite.xy+vec2(120.,6.);
+    if(vWall<20.5){
+     // Panel joints follow the actual curved mesh. Keep the finer grain
+     // and rain marks continuous across its many changes of normal.
+     vec2 d=vec2(dot(p,vec2(.74,.67)),vSite.z);
+     float patches=patchNoise(p*.67+vSite.z*.18)-.5;
+     float streaks=patchNoise(p*6.4+vSite.z*.09)-.5;
+     float grain=(patchNoise(31.*vec2(d.x+p.y*.6,d.y))-.5)*(1.-smoothstep(.014,.08,length(fwidth(d))));
+     diffuseColor.rgb*=vec3(.97,.99,1.05)+.21*patches+.16*streaks+.32*grain;
+     diffuseColor.rgb*=.68+.32*smoothstep(.13,.94,vSite.z);
+    }else if(vWall<21.5){
+     vec2 paving=mat2(.89,-.456,.456,.89)*p;
+     diffuseColor.rgb=stoneFinish(paving,paving/.244,diffuseColor.rgb,0.);
+    }else if(vWall<22.5){
+     vec3 ray=(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix).xyz;
+     float sky=smoothstep(-.09,.13,ray.z);
+     float gloss=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+     diffuseColor.rgb*=.45;
+     totalEmissiveRadiance+=mix(vec3(.011,.019,.012),vec3(.09,.12,.17),sky)*(.22+.57*gloss);
+    }else{
+     float shade=smoothstep(-2.85,.13,vSite.z);
+     diffuseColor.rgb*=.46+.54*shade+.18*(patchNoise(p*6.)-.5);
+    }
+   }else if(vWall>13.5){
     vec2 axis=normalize(vec2(278.,-170.));
     vec2 side=vec2(-axis.y,axis.x);
     vec2 local=vec2(dot(axis,vSite.xy),dot(side,vSite.xy));
@@ -502,6 +529,8 @@ async function loadMesh(file,city){
   ['565d61','646e73','737b7d','858881'].includes(c)?8:['789e50','7e9b51','719352','799646','92a85a','7ca760','7ea65a','699455','668743','597935','516633','67813a','668743'].includes(c)?7:['bb704a','935233','bb7855','945d48','b66e4c','ac644a','ae654a','ca8769','bd7853','ba724e','bd815f','b87a53','bf815a','a18278','b98e81','b28e80','9d7e75','b46949','b46a4b','b46b4a','b66847','a98277','a17b70','aa8475','b66847','bb704b','b56140','c27851','b8623d','cc7750','b76b4e','b86a44','a77b65','ad553c','b56b45','b56641','aa5339','b15735','be6744','b7603c','b97050','a76040','ae5337','b96341'].includes(c)?6:c==='7194ad'?5:['c6b59e','c4a885','ac8e69'].includes(c)?4:c==='318697'||c==='49b5d2'?3:['526c73','395665','326472','397582','395560','304655','426775','325865','273f48','396477','3e5769','395261','304957','344550','435764','365461','384d53','30464b','345969','3a5863','233d49','294659','274651','314c52','355562','37636a','2c6872','38565e'].includes(c)?2:1)
  const libraryTypes=meta.colors.map((c,i)=>c==='a77869'?14:c==='22313e'||c==='304957'?16:c==='c4c0ba'?17:c==='dcded4'?18:types[i])
  const plazaTypes=meta.colors.map((c,i)=>['bc9583','c49a86','cbc7be','c39a83','89918e','c49881','c4c2b9','858d89','e4e1d8'].includes(c)?15:c==='74934b'?19:types[i])
+ const hallTypes=meta.colors.map((c,i)=>['a86146','9f6149','ae6b50','a6654b'].includes(c)?20:c==='bf9582'?21:
+  c==='25303a'?22:c==='777776'||c==='908b83'?23:c==='c4c0ba'?9:types[i])
  const material=surfaces(city),leaves=city?null:leafMaterial()
  const dummy=new T.Object3D(),detail=new Map()
  for(const [name,n,f] of meta.mesh){
@@ -516,7 +545,8 @@ async function loadMesh(file,city){
     posAttr.set(v.subarray(d,d+3),k);colors.set(pal[faces[4*i+3]],k)
    }
   }else{
-   const surfaceTypes=name==='block/图书馆'?libraryTypes:name==='paths/文雍广场'?plazaTypes:types
+   const surfaceTypes=name==='block/图书馆'?libraryTypes:name==='paths/文雍广场'?plazaTypes:
+    name==='block/音乐厅'||name.startsWith('site/音乐厅')?hallTypes:types
    const index=new Uint32Array(f*3)
    colors=new Uint8Array(n*3);kind=new Uint8Array(n);posAttr=v.slice()
    for(let i=f-1;i>=0;i--){

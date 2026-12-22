@@ -14,6 +14,7 @@ from grades import level, X0, Y0, NX, NY, STEP
 from terrain import roads, slip, water, drive
 from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR, RETURNS, CENTRES, EDGES, SOUTH, NORTH
 from entrances import entries, CURB
+import concert
 import residence_slope as slope
 import residence_fronts as fronts
 import shapely as sh
@@ -67,6 +68,10 @@ with gzip.open("web/campus.gz") as f:
         for key, rows in meta["instances"].items()
         for x, y, *_ in rows
     )
+    hall = {"site/音乐厅坡道", "block/音乐厅"}
+    for key, instances in meta["instances"].items():
+        if key.startswith("trees/"):
+            assert not any(concert.NO_TREES.contains(sh.Point(x, y)) for x, y, *_ in instances)
     route_found = False
     split_approach = set()
     frontage = {fronts.C4, fronts.D5, fronts.RAMP, "paths/D5车道"}
@@ -223,11 +228,47 @@ with gzip.open("web/campus.gz") as f:
             )
             assert np.max(level(grid, tops[:, :, :2].reshape(-1, 2)) - datum) < 0.02
             print(name, "treads", e.count, "rise", e.rise)
+        if name == "site/音乐厅坡道":
+            hall.remove(name)
+            # Use the exported triangles, including the terrain adjustment
+            # applied by the renderer. Both edges must fall towards the door.
+            tri = v[faces[faces[:, 3] == meta["colors"].index("777776"), :3]]
+            surface = sh.union_all(sh.polygons(tri[:, :, :2]))
+            assert concert.CUT.difference(surface).area < 0.001
+            p = np.unique(tri.reshape(-1, 3), axis=0)
+            axis = np.array([np.cos(concert.BEARING), np.sin(concert.BEARING)])
+            t = (concert.ORIGIN - p[:, :2]) @ axis
+            assert np.allclose(p[:, 2], 0.104 - 2.94 * (1 - t / concert.RUN), atol=0.0001)
+            z = p[:, 2] + level(grid, p[:, :2])
+            # Conforming the terrain also generates interior vertices.
+            offset = (p[:, :2] - concert.ORIGIN) @ [-axis[1], axis[0]]
+            rises = []
+            for side in (0, concert.WIDTH):
+                idx = np.flatnonzero(abs(offset - side) < 0.0001)
+                edge = z[idx[t[idx].argsort()]]
+                assert len(edge) >= 2 and np.all(np.diff(edge) > 0)
+                rises.append(edge[-1] - edge[0])
+            apron = v[faces[faces[:, 3] == meta["colors"].index("91908b"), :3].ravel()]
+            seam = apron[sh.distance(sh.points(apron[:, :2]), drive.boundary) < 0.001]
+            assert len(seam) and abs(seam[:, 2].max() + 0.012) < 0.001
+            print(name, "model rise", np.round(rises, 3))
+        if name == "block/音乐厅":
+            hall.remove(name)
+            tri = v[faces[faces[:, 3] == meta["colors"].index(concert.stone), :3]]
+            tops = tri[np.ptp(tri[:, :, 2], axis=1) < 0.0001, 0, 2]
+            for z in (concert.MID, concert.UPPER, concert.SIDE_SILL):
+                assert np.isclose(tops, z).any()
+            assert np.isclose(v[:, 2].max(), concert.TOP)
         if name in stairs:
             gap = np.abs(level(grid, v[:, :2]) - floors[stairs.pop(name)]).max()
             print(name, "base mismatch", round(gap, 3))
             assert gap < 0.04
         if name == "street":
+            # A face spanning the driveway would hide the descending lane.
+            tri = v[faces[:, :3], :2]
+            lo, hi = np.asarray(concert.CUT.bounds).reshape(2, 2)
+            near = (tri.max(axis=1) > lo).all(axis=1) & (tri.min(axis=1) < hi).all(axis=1)
+            assert not sh.intersects(sh.polygons(tri[near]), concert.CUT.buffer(-0.002)).any()
             # Long flat chords must not fly above a dip, or cut through a hill.
             ids = faces[faces[:, 3] == meta["colors"].index("646e73"), :3]
             tri = v[ids, :2]
@@ -243,7 +284,7 @@ with gzip.open("web/campus.gz") as f:
             assert crossings.difference(asphalt).area < 0.01
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
-assert not stairs and not expected and route_found and not frontage
+assert not hall and not stairs and not expected and route_found and not frontage
 assert split_approach == {slope.STAIRS, "paths/C10-C11"}
 assert floors["block/C10 宿舍"] > floors["block/C12 宿舍"]
 # Test the actual terrain on the two sides as well as the building metadata.

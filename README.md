@@ -44,6 +44,7 @@ python pack.py
 - `grades.py` 根据 `source/road-levels.json` 和 `source/residence-levels.json` 生成校道和建筑基底的相对高程。`entrances.py` 生成教学区西侧与体育区入口、南门中轴两侧的门厅和踏步。
 - `wings.py` 和 `residence_site.py` 分别处理 C 区宿舍楼翼、庭院和穿过 C8、C9 中部的地面通道。`residence_slope.py` 根据 C10 到 C12 的校道采样和相邻街景，处理楼间坡道、分段台阶和两侧地面。[资料和估算范围](study/references.md#c-区宿舍地势与-c8c9-楼下通道)
 - `residence_fronts.py` 处理 C4 北侧短阶、D5 北面入口和下沉车道。[C1 至 C17、D1 至 D5 的逐栋核对记录](study/residences.md)
+- `concert.py` 生成音乐厅曲墙、屋面、西侧外梯与下坡车道。南阶和图书馆连廊由 `library.py` 接入。[照片、图线和高差估算](study/references.md#音乐厅西侧南阶及下坡车道)
 - `navigation.py` 生成静态地面阴影。桥面、坡口和台阶采样只用于离线几何检查。
 - 修改网页后运行 `python pack.py` 更新单文件版。浏览器操作测试使用 Node.js 20 或更新版本，运行 `npm ci` 和 `npm test`。默认浏览器为 Edge，可用环境变量 `BROWSER_PATH` 指定 Chromium 可执行文件。
 
