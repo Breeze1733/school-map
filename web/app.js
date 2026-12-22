@@ -27,6 +27,15 @@ async function loadTexture(key){
  textures[key]=texture
  $('progress').value++
 }
+const noiseGLSL=`
+   float patchNoise(vec2 p){
+    vec2 cell=floor(p),t=fract(p);
+    t=t*t*(3.-2.*t);
+    vec4 v=dot(cell,vec2(37.,151.))+vec4(0.,37.,151.,188.);
+    vec4 n=fract(sin(v)*8953.12);
+    return mix(mix(n.x,n.y,t.x),mix(n.z,n.w,t.x),t.y);
+   }
+`
 function setup(){
  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false})
  renderer.shadowMap.enabled=true
@@ -39,8 +48,8 @@ function setup(){
  }
  resize();addEventListener('resize',resize)
  scene.fog=new T.FogExp2(0xc6dce8,.00032)
- const hemi=new T.HemisphereLight(0xe4f1ff,0xd7b894,1.78);hemi.position.copy(up);scene.add(hemi)
- sun=new T.DirectionalLight(0xfff1d9,2.27);sun.castShadow=true
+ const hemi=new T.HemisphereLight(0xe1efff,0xdac4ae,1.54);hemi.position.copy(up);scene.add(hemi)
+ sun=new T.DirectionalLight(0xfff0db,2.58);sun.castShadow=true
  sun.shadow.mapSize.setScalar(min(renderer.capabilities.maxTextureSize,innerWidth<700?2048:4096))
  sun.shadow.bias=-.000018;sun.shadow.normalBias=.055
  scene.add(sun,sun.target)
@@ -49,11 +58,24 @@ function setup(){
   vertexShader:`varying vec3 direction;
    void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 direction;
+   ${noiseGLSL}
    void main(){
     vec3 d=normalize(direction);
     float h=pow(max(d.z,0.),.53);
-    vec3 col=mix(vec3(.64,.76,.827),vec3(.089,.34,.64),h);
+    vec3 col=mix(vec3(.565,.716,.807),vec3(.089,.34,.64),h);
     float sp=max(0.,dot(d,normalize(vec3(.76,-.55,.86))));
+    // A fixed angular cloud field follows the horizon as the map turns.
+    if(d.z>.015){
+     vec2 p=d.xy*2.15/(.09+d.z);
+     float air=0.;
+     float weight=.52;
+     for(int i=0;i<5;i++){
+      air+=weight*patchNoise(p);
+      p=mat2(1.72,1.13,-1.13,1.72)*p+3.4;
+      weight*=.5;
+     }
+     col=mix(col,vec3(.86,.9,.92),smoothstep(.48,.76,air)*smoothstep(.015,.24,d.z)*.72);
+    }
     col+=vec3(1.,.83,.58)*(.18*pow(sp,12.)+.27*pow(sp,110.)+smoothstep(.9998,.99995,sp));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
@@ -116,15 +138,30 @@ function addGround(){
    }
   }
   const ground=new T.Mesh(g,new T.MeshLambertMaterial({map:textures[id]}))
+  // Tone down the cream and bright yellow road symbols outside campus.
+  // Keep the underlying mapped land cover and alignments unchanged.
+  if(id==='land')ground.material.onBeforeCompile=shader=>{
+   shader.fragmentShader=noiseGLSL+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec3 c=diffuseColor.rgb;
+    float paved=smoothstep(.7,.87,c.r)*smoothstep(.53,.64,c.g);
+    float water=smoothstep(.04,.23,c.b-c.r);
+    vec2 p=vMapUv*13200.;
+    float grain=patchNoise(p*.029)+.5*patchNoise(p*.095)-.75;
+    c*=vec3(.49,.55,.51)*(1.+.22*grain);
+    c=mix(c,vec3(.155,.171,.176),.91*paved);
+    diffuseColor.rgb=mix(c,vec3(.052,.154,.165),.65*water);`)
+  }
   ground.position.z=z;ground.receiveShadow=true;scene.add(ground)
  }
 }
+const lakeMask={value:false}
 function surfaces(city){
  const material=new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})
  material.shadowSide=T.DoubleSide
  material.customProgramCacheKey=()=>city?'regional-v2':'campus-v7'
  material.onBeforeCompile=shader=>{
   shader.uniforms.uBase={value:terrain}
+  shader.uniforms.lakeMask=lakeMask
   shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;attribute float localZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=vec3(position.xy,localZ);vWall=kind;')
   const extra=city?`
    if(abs(normalWorld.z)<.3){
@@ -185,13 +222,14 @@ function surfaces(city){
    }else if(vWall>7.5 && vWall<8.5){
      vec2 q=vSite.xy;
      float aggregate=fract(sin(dot(floor(q*103.),vec2(12.23,38.73)))*1231.);
-     float repair=sin(q.x*.49+sin(q.y*.96))*cos(q.y*.68+sin(q.x*1.81));
-     diffuseColor.rgb*=.96+.105*repair+.046*sin(q.x*7.4+q.y*3.3)+.54*(aggregate-.5)*(1.-smoothstep(4.,19.,rangeM));
+     float repair=patchNoise(q*.21)-.5;
+     diffuseColor.rgb*=.96+.105*repair+.072*(patchNoise(q*1.3)-.5)+.54*(aggregate-.5)*(1.-smoothstep(4.,19.,rangeM));
    }else if(vWall>6.5&&vWall<7.5){
      vec2 q=vSite.xy;
      float rough=fract(sin(dot(floor(q*47.),vec2(10.31,26.27)))*495.);
-     float grain=sin(q.x*2.1+sin(q.y*1.3))*sin(q.y*3.95+sin(q.x*.61));
-     diffuseColor.rgb*=1.+.07*grain+.057*sin(q.x*.35+q.y*.12)+.44*(rough-.5)*(1.-smoothstep(12.,86.,length(vViewPosition)));
+     float grain=patchNoise(q*.28)+.48*patchNoise(q*.94)-.74;
+     float variation=patchNoise(q*.066)-.5;
+     diffuseColor.rgb*=vec3(.93,.94,.97)+vec3(.31,.19,.14)*variation+.17*grain+.44*(rough-.5)*(1.-smoothstep(12.,86.,length(vViewPosition)));
     }else if(vWall>5.5&&vWall<6.5&&abs(normalWorld.z)<.5){
      vec2 tiles=vec2(along,vSite.z)*vec2(4.12,12.4);
      vec2 fw=max(fwidth(tiles),vec2(.001));
@@ -222,7 +260,7 @@ function surfaces(city){
     float f=sin(vSite.x*1.9-vSite.y*4.1+sin(vSite.x*.82+vSite.y*1.56)*2.4);
     float g=sin(vSite.x*4.7+vSite.y*4.9+sin(vSite.y)*1.7);
     if(vSite.z<0.){
-     vec3 water=mix(vec3(.042,.112,.085),vec3(.083,.115,.051),smoothstep(382.,496.,vSite.y));
+     vec3 water=mix(vec3(.047,.143,.121),vec3(.084,.149,.101),smoothstep(382.,496.,vSite.y));
      float grazing=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);
      diffuseColor.rgb=mix(water,vec3(.19,.28,.33),grazing*.84);
     }
@@ -255,11 +293,11 @@ function surfaces(city){
      totalEmissiveRadiance+=vec3(.14,.128,.107)*spill*(1.-smoothstep(14.,33.,rangeM));
     }
    }`
-  shader.fragmentShader='uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
+  shader.fragmentShader=noiseGLSL+'uniform bool lakeMask;uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
   // Reserve the opaque target's alpha channel for lake pixels. A road
   // or floor at the same elevation must never acquire water reflections.
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
-   if(vWall>2.5&&vWall<3.5&&vSite.z<0.)gl_FragColor.a=0.;`)
+   if(lakeMask&&vWall>2.5&&vWall<3.5&&vSite.z<0.)gl_FragColor.a=0.;`)
  }
  return material
 }
@@ -316,6 +354,22 @@ function leafMaterial(){
  return leaf
 }
 
+// While dragging, omit subpixel facade details on distant buildings only.
+// Keep a separate index so picking and the final still use every triangle.
+function distantIndex(g){
+ const src=g.index.array,p=g.attributes.position.array
+ const dst=new Uint32Array(src.length)
+ let n=0
+ for(let i=0;i<src.length;i+=3){
+  const a=3*src[i],b=3*src[i+1],c=3*src[i+2]
+  const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
+  const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
+  // Magnitude of the cross product is twice the area, in square metres.
+  if((y*w-z*v)**2+(z*u-x*w)**2+(x*v-y*u)**2<.2**2)continue
+  dst[n++]=src[i];dst[n++]=src[i+1];dst[n++]=src[i+2]
+ }
+ return new T.BufferAttribute(dst.slice(0,n),1)
+}
 async function loadMesh(file,city){
  const blob=await binary(file)
  const buf=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -391,7 +445,10 @@ async function loadMesh(file,city){
   const rows=meta.instances[name]
   function put(obj){
    obj.name=name;obj.castShadow=!name.startsWith('net/')&&!name.startsWith('glazing/');obj.receiveShadow=true;scene.add(obj)
-   if(name.startsWith('block/'))g.computeBoundingBox()
+   if(name.startsWith('block/')){
+    g.computeBoundingBox()
+    if(f>15000)obj.userData.distant=distantIndex(g)
+   }
    if(city||name.startsWith('block/'))stands.push(obj)
    if(name.startsWith('fine/'))closeups.push(obj)
   }
@@ -419,13 +476,15 @@ async function loadMesh(file,city){
 }
 
 // All gestures move one point of interest and a camera orbiting it.
-const focus=V(-66,30,0),pointers=new Map(),ray=new T.Raycaster()
-let yaw=0,tilt=62*deg,range=1600
+const focus=V(-64,75,0),pointers=new Map(),ray=new T.Raycaster()
+let yaw=-23*deg,tilt=32*deg,range=1000
 function orient(){
  forward.set(sin(yaw)*cos(tilt),cos(yaw)*cos(tilt),-sin(tilt))
  right.set(cos(yaw),-sin(yaw),0)
  vertical.crossVectors(right,forward)
+ // Keep the requested pitch even for a close, almost level view.
  pos.copy(focus).addScaledVector(forward,-range)
+ pos.z=max(pos.z,siteLevel(pos.x,pos.y)+1.65)
  mat.makeBasis(right,vertical,forward.clone().negate())
  cam.quaternion.setFromRotationMatrix(mat)
  cam.updateMatrixWorld(true)
@@ -458,66 +517,115 @@ function update(){
  focus.y=clamp(focus.y,-920,1160)
  const base=siteLevel(focus.x,focus.y)
  focus.z=clamp(focus.z,base,base+60)
- tilt=clamp(tilt,17*deg,PI/2)
- range=clamp(range,7,3700)
+ tilt=clamp(tilt,4*deg,PI/2)
+ range=clamp(range,4,3700)
  orient()
  invalidate()
 }
 function pan(a,b){
+ // Near the horizon the ray/ground intersection may be kilometres away.
+ // Use a local screen scale for those drags instead of moving across campus.
+ const scale=2*range/(cam.projectionMatrix.elements[5]*innerHeight)
  const delta=onPlane(...a,focus.z).sub(onPlane(...b,focus.z))
- // Let a roof-centred pivot return to terrain height as the map moves away.
+ const dx=b[0]-a[0],dy=b[1]-a[1]
+ if(delta.length()>scale*4*hypot(dx,dy)||screenRay(...a).direction.z>-.12){
+  delta.copy(right).multiplyScalar(-dx*scale)
+  delta.addScaledVector(V(sin(yaw),cos(yaw),0),dy*scale/max(.32,sin(tilt)))
+ }
  const above=focus.z-siteLevel(focus.x,focus.y)
  focus.add(delta)
  focus.z=siteLevel(focus.x,focus.y)+above*Math.exp(-delta.length()/42)
 }
 function zoom(point,factor){
- const next=clamp(range*factor,7,3700)
- if(next<range)focus.lerp(pick(...point),1-next/range)
- else if(next>range){
-  const anchor=onPlane(...point,focus.z)
-  focus.lerp(anchor,1-next/range)
-  const h=siteLevel(focus.x,focus.y)
-  focus.z=h+(focus.z-h)*range/next
+ const next=clamp(range*factor,4,3700)
+ // A wheel event over the sky has no ground point to zoom towards.
+ if(screenRay(...point).direction.z<-.08){
+  if(next<range)focus.lerp(pick(...point),1-next/range)
+  else if(next>range){
+   const anchor=onPlane(...point,focus.z)
+   focus.lerp(anchor,1-next/range)
+   const h=siteLevel(focus.x,focus.y)
+   focus.z=h+(focus.z-h)*range/next
+  }
  }
  range=next
 }
+let settle=0
+function gesture(){
+ clearTimeout(settle)
+ settle=setTimeout(()=>{settle=0;invalidate()},160)
+ update()
+}
 function controls(){
  const xy=e=>[e.clientX,e.clientY]
- const pair=()=>{
+ function pair(){
   const [[x,y],[u,v]]=pointers.values()
   return {mid:[(x+u)/2,(y+v)/2],length:max(10,hypot(u-x,v-y)),angle:atan2(v-y,u-x)}
  }
- let rotate=false
+ let movingMap=false,start=null
+ function release(e){
+  if(!pointers.delete(e.pointerId))return
+  start=null
+  movingMap=false
+ }
+ function cancel(){
+  pointers.clear()
+  start=null
+ }
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
   if(pointers.size===2)return
-  if(!pointers.size)rotate=e.button!==0||e.shiftKey||e.ctrlKey
+  e.preventDefault()
+  if(!pointers.size)movingMap=e.button!==0||e.shiftKey||e.ctrlKey
   pointers.set(e.pointerId,xy(e))
   canvas.setPointerCapture(e.pointerId)
+  if(pointers.size===2){
+   const p=pair()
+   const anchor=screenRay(...p.mid).direction.z<-.12?pick(...p.mid):focus.clone()
+   start={...p,anchor,yaw,range,focus:focus.clone()}
+  }
  }
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
- addEventListener('blur',()=>pointers.clear())
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=release
+ addEventListener('blur',cancel)
+ addEventListener('resize',cancel)
  canvas.onpointermove=e=>{
   const a=pointers.get(e.pointerId)
   if(!a)return
-  const b=xy(e),before=pointers.size===2?pair():null
+  const b=xy(e)
+  if(b[0]===a[0]&&b[1]===a[1])return
   pointers.set(e.pointerId,b)
-  if(before){
-   const after=pair()
-   zoom(before.mid,before.length/after.length)
-   yaw+=before.angle-after.angle
-   tilt+=(after.mid[1]-before.mid[1])*.005
-  }else if(rotate){
-   yaw-=(b[0]-a[0])*.005
-   tilt+=(b[1]-a[1])*.005
-  }else pan(a,b)
-  update()
+  if(start){
+   // Use one fixed reference for both contacts. Browsers report them
+   // sequentially, so integrating each finger's motion introduces drift.
+   const p=pair(),angle=start.angle-p.angle
+   yaw=start.yaw+atan2(sin(angle),cos(angle))
+   range=clamp(start.range*start.length/p.length,4,3700)
+   const scale=range/start.range
+   focus.copy(start.focus).lerp(start.anchor,1-scale)
+   if(scale>1)focus.z=start.focus.z
+   orient()
+   const pivot=start.anchor.clone().sub(onPlane(...start.mid,start.anchor.z))
+   if(screenRay(...start.mid).direction.z<-.12&&pivot.length()<2*range){
+    pivot.z=0
+    focus.add(pivot)
+    orient()
+   }
+   pan(start.mid,p.mid)
+  }else if(movingMap)pan(a,b)
+  else{
+   yaw-=(b[0]-a[0])*PI/clamp(innerWidth*.62,300,680)
+   tilt+=(b[1]-a[1])*PI/clamp(innerHeight*1.55,520,1350)
+  }
+  gesture()
  }
  canvas.addEventListener('wheel',e=>{
   e.preventDefault()
+  if(pointers.size)return
   const units=e.deltaMode===1?18:e.deltaMode===2?innerHeight:1
-  zoom(xy(e),Math.exp(clamp(e.deltaY*units*(e.ctrlKey ? .009 : .0019),-.65,.65)))
-  update()
+  if(e.shiftKey)tilt+=(e.deltaY||e.deltaX)*units*.003
+  else if(!e.ctrlKey&&abs(e.deltaX)>abs(e.deltaY))yaw+=e.deltaX*units*.004
+  else zoom(xy(e),Math.exp(clamp(e.deltaY*units*(e.ctrlKey ? .009 : .0019),-.65,.65)))
+  gesture()
  },{passive:false})
 }
 function getShadow(){
@@ -634,9 +742,9 @@ function streetPass(){
 }
 function draw(){
  orient()
- cam.near=clamp(pos.z*.0018,.085,35);cam.far=max(22000,pos.z*2.2+18000);cam.updateProjectionMatrix()
+ cam.near=clamp((altitude()-68)*.075,.12,45);cam.far=max(22000,pos.z*2.2+18000);cam.updateProjectionMatrix()
  scene.userData.sky.position.copy(pos);scene.userData.sky.scale.setScalar(cam.far*.87/36500)
- scene.fog.density=1/(3200+pos.z*5.6)
+ scene.fog.density=1/(1540+pos.z*2.9)
  const inCity=pos.z<4600
  for(const {high} of foliage)high.count=0
  for(const {o,high,ms} of foliage){
@@ -656,9 +764,27 @@ function draw(){
  }
  for(const obj of stands)obj.visible=inCity
  for(const obj of closeups)obj.visible=obj.geometry.boundingSphere.distanceToPoint(pos)<82
- getShadow()
- if(altitude()<61&&canvas.width*canvas.height<5100000&&renderer.capabilities.maxSamples>=2)streetPass()
- else renderer.render(scene,cam)
+ // Avoid regenerating the shadow map on every intermediate zoom step.
+ const moving=settle!==0
+ if(!moving||!scene.userData.last)getShadow()
+ const coarse=[]
+ if(moving&&!renderer.shadowMap.needsUpdate){
+  const cutoff=canvas.height*cam.projectionMatrix.elements[5]*.32
+  for(const obj of stands){
+   const g=obj.geometry,idx=obj.userData.distant
+   if(idx&&g.boundingSphere.distanceToPoint(pos)>cutoff){
+    coarse.push([g,g.index])
+    g.setIndex(idx)
+   }
+  }
+ }
+ lakeMask.value=altitude()<61&&canvas.width*canvas.height<5100000&&renderer.capabilities.maxSamples>=2
+ try{
+  if(lakeMask.value)streetPass()
+  else renderer.render(scene,cam)
+ }finally{
+  for(const [g,index] of coarse)g.setIndex(index)
+ }
 }
 async function boot(){
  setup()
@@ -667,7 +793,7 @@ async function boot(){
  await loadMesh('region.gz',true)
  addGround()
  focus.z=siteLevel(focus.x,focus.y)
- range=max(1520,1120/cam.aspect)
+ range=max(640,575/cam.aspect)
  ready=true
  controls()
  update()
