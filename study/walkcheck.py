@@ -43,7 +43,7 @@ for t in (-2.1, 0, 2.1):
     ok.append(
         samples("north west", [northXY(s, t) for s in np.arange(north_end - 1, north_foot - 0.2, 0.12)])
     )
-    for xy0, start, end in [(southXY, 0, 139.78), (northXY, north_start, north_foot)]:
+    for xy0, start, end in [(southXY, 0, south_foot), (northXY, north_start, north_foot)]:
         for s, d in [(start, 1), (end, -1)]:
             route = [xy0(s + d * u, t) for u in np.arange(-4.0, 4.1, 0.125)]
             px = np.rint(np.array(route) * [2, -2] + [1800, 2070]).astype(int)
@@ -162,6 +162,19 @@ for x, y, a, w in entrances():
         assert (nav == 0).all() and min(z[0], z[-1]) >= 0.15 and z[len(z) // 2] < 0.05
         assert np.abs(np.diff(z)).max() < 0.12
 
+# The three side steps belong only to the road-facing edge. The
+# continuation towards the dormitories descends gradually on all lanes.
+for lane in (-2, 0, 2):
+    route = [south_exit_xy(u, lane) for u in np.arange(0.5, 11, 0.1)]
+    nav, z = np.array([ground_sample(*p) for p in route]).T
+    assert (nav == 0).all() and abs(z[0] - south_base) < 0.03 and z[-1] <= 0.26
+    assert np.max(np.abs(np.diff(z))) < 0.11
+    route = [southXY(south_foot + 2 + lane * 0.55, v) for v in np.arange(3, 7, 0.1)]
+    nav, z = np.array([ground_sample(*p) for p in route]).T
+    assert (nav == 0).all() and abs(z[0] - south_base) < 0.03 and z[-1] <= 0.26
+    assert np.max(np.abs(np.diff(z))) <= 0.31 and np.all(np.diff(z) <= 0.01)
+print("D4 entrance: sloping pavement and roadside steps")
+
 # From the west stairs turn towards the canteen only after reaching grade.
 # Check both the raster and actual bridge solids, including the former spur.
 from bridgeheads import plaza_exit, paving
@@ -264,14 +277,34 @@ with gzip.open("web/campus.gz") as f:
     meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
     # Check the final exported solids, including caps, braces and piers. No
     # low projection may reach the carriageway in either direction.
+    # In each exported deck the wheel ramp is a single sloping quad
+    # per flight. Its vertical span exceeds any one bay on the long approach.
+    ramps = {
+        "deck/南天桥": (2, south_channel, 6.1, south_base),
+        "deck/北天桥": (3, north_channel, north_top, 0.2),
+    }
     verified = set()
     for name, n, nf in meta["mesh"]:
-        if not name.startswith("viaduct/"):
+        if name not in ramps and not name.startswith("viaduct/"):
             f.seek(12 * n + 16 * nf, 1)
             continue
         xyz = np.frombuffer(f.read(12 * n), "<f4").reshape(-1, 3)
         ids = np.frombuffer(f.read(16 * nf), "<u4").reshape(-1, 4)[:, :3]
         tris = xyz[ids]
+        if name in ramps:
+            count, width, top, bottom = ramps.pop(name)
+            slopes = tris[np.ptp(tris[:, :, 2], axis=1) > 1]
+            assert len(slopes) == count * 2, name
+            assert np.isclose(slopes[:, :, 2].max(), top) and np.isclose(slopes[:, :, 2].min(), bottom)
+            # Each triangle has a horizontal edge across the central strip.
+            edges = slopes - np.roll(slopes, 1, axis=1)
+            cross = edges[abs(edges[:, :, 2]) < 1e-5]
+            assert len(cross) == len(slopes)
+            assert np.allclose(np.linalg.norm(cross, axis=1), width, atol=0.002)
+            levels = np.unique(slopes[:, :, 2])
+            assert len(levels) == count + 1
+            print(name, count, "flights, centre strip", width, "m")
+            continue
         low = tris[tris[:, :, 2].min(axis=1) < 4.9, :, :2]
         footprint = sh.convex_hull(sh.multipoints(low))
         assert not sh.intersects(drive, footprint).any(), name
@@ -297,6 +330,7 @@ with gzip.open("web/campus.gz") as f:
                     assert ground_sample(*northXY(s, t))[0] != 24
             print("No elevated spur between the north bridge and canteen")
         verified.add(name)
+    assert not ramps
     assert verified == {"viaduct/南天桥", "viaduct/北天桥"}
     print("Both road crossings clear below 4.90 m in model")
 assert "二饭门前广场" in meta["tags"] and "北天桥二饭连廊" not in meta["tags"]

@@ -219,6 +219,12 @@ def sports_edges():
                 m.beam((*a, z), (*b, z), 0.046, 0.046, "304843", 5)
             net.quad((*a, 0.18), (*b, 0.18), (*b, h), (*a, h), "304844")
 
+    # BV1A7SoYaE9J, 03:07-03:12. The high green backstop follows
+    # the four court baselines south of the stairs, not the stair rail.
+    from bridges import northXY
+
+    fence(L([northXY(107.5, -12.3), northXY(182.2, -12.3)]), 4.8)
+
     from sports import tracks
 
     for x, y, a, half, radius, side, key in tracks:

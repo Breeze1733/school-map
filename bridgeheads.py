@@ -1,7 +1,7 @@
 """Aprons, roadside paving and flush kerbs at the two campus footbridges."""
 
 from terrain import *
-from bridges import northXY, north_foot, north_start, southXY
+from bridges import northXY, north_foot, north_start, southXY, south_foot
 
 
 # Cross only the campus roads. The north-west zebra is on the stem of
@@ -39,7 +39,7 @@ def paving():
     # The side towards the gym widens past the abutment. Keep the central
     # planter and direct the two forks to opposite sides of the same crossing.
     east = southXY(0, 0)
-    west = southXY(139.78, 0)
+    west = southXY(south_foot, 0)
     tennis = northXY(north_start, 0)
     courts = northXY(north_foot, 0)
     sw = P(
@@ -162,9 +162,17 @@ def approaches():
     court_plants.append((-210.6, 119.5, 0.55, 3.15, 1))
     dropped_kerbs(m)
     north_edges(m, clean)
+    # The D4 end has its own raised paving and transverse steps.
+    # At the gym the two low tiled beds flank the level mouth of the ramp.
+    for side in (-1, 1):
+        corners = [southXY(u, side * t) for u, t in [(0, 4.3), (0, 6.35), (1.08, 6.35), (1.08, 4.3)]]
+        planter = P(corners)
+        m.skin(planter, 0.59, "c6c1b3", 0.19)
+        m.skin(planter.buffer(-0.105), 0.63, "668743", 0.59)
+        x, y = planter.centroid.coords[0]
+        court_plants.append((x, y, 0.61, 1.31, 1))
     for fn, s, d in [
         (southXY, 0, -1),
-        (southXY, 139.78, 1),
         (northXY, north_start, -1),
         (northXY, north_foot, 1),
     ]:

@@ -178,8 +178,11 @@ function surfaces(city){
    }else if(vWall>10.5&&vWall<11.5){
      // Fine chain-link viewed on the plane of each fence bay, including the curved ends.
      vec2 q=vec2(along+vSite.z,along-vSite.z)*7.8;
-     vec2 d=abs(fract(q)-.5)/max(fwidth(q),vec2(.0001));
-     if(rangeM>56.||min(d.x,d.y)>.35*(1.-smoothstep(25.,56.,rangeM)))discard;
+     // Limit coverage in each direction. At a shallow angle a pixel
+     // can span several diamonds and must not become a solid wall.
+     vec2 fw=max(fwidth(q),vec2(.0001));
+     vec2 wire=min(vec2(.032)+fw*.16,vec2(.085))*(1.-smoothstep(.28,.86,fw));
+     if(rangeM>56.||all(greaterThanEqual(abs(fract(q)-.5),wire)))discard;
    }else if(vWall>9.5&&vWall<10.5){
      vec2 uv=vSite.xy;
      float n=fract(sin(dot(floor((uv+vec2(.66,-.41)*vSite.z)*76.),vec2(12.81,74.7)))*8732.);

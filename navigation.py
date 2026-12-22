@@ -3,6 +3,7 @@
 from terrain import *
 from library import PORTICO
 from field_details import second_xy
+from bridges import southXY, south_exit_xy
 from teaching import WELL, CENTER, BAY, NORTH, SOUTH
 import cv2
 
@@ -120,6 +121,10 @@ nav[(nav != 24) & (cv2.erode(walls, np.ones((11, 11), np.uint8)) == 0)] = 255
 # the forecourt. Exclude the exterior stair and stop short of the glazing.
 forecourt = P([second_xy(u, v) for u, v in [(1.1, -13.7), (19, -13.7), (19, -3.1), (1.1, -3.1)]])
 fill(flights, forecourt, 1)
+# Tree clearance around the two small planter beds should not block the
+# gym ramp mouth. Keep the D4 through path open to the end of its slope.
+for axis, a, b in [(southXY, -3.6, 0.6), (south_exit_xy, 0, 4), (south_exit_xy, 4, 11.5)]:
+    fill(flights, P([axis(u, t) for u, t in [(a, -3.5), (b, -3.5), (b, 3.5), (a, 3.5)]]), 1)
 nav[(flights == 1) & (nav != 24)] = 0
 # Leave the raised landings open, excluding the atrium cutout and actual masonry.
 fill(nav, WELL.buffer(0.34, join_style=2), 255)
