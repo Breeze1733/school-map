@@ -12,6 +12,7 @@ from scipy.interpolate import RBFInterpolator
 sys.path.insert(0, ".")
 from grades import level, X0, Y0, NX, NY, STEP
 from terrain import roads, slip, water
+from entrances import entries, CURB
 import shapely as sh
 
 # Internal reconstruction error only. Samples on the same run are correlated.
@@ -35,11 +36,36 @@ with gzip.open("web/campus.gz") as f:
     data = meta["grade"]
     assert [data[k] for k in ["nx", "ny", "step", "x0", "y0"]] == [NX, NY, STEP, X0, Y0]
     grid = np.frombuffer(base64.b64decode(data["cm"]), "<u2").reshape(NY, NX) * 0.01
+    # A small negative edge correction must never wrap in unsigned centimetres.
+    assert 0 <= grid.min() <= grid.max() < 20
     floors = data["floors"]
+    expected = {e.layer: e for e in entries}
+    assert set(data["thresholds"]) == set(expected)
     assert set(floors) == {name for name, n, nf in meta["mesh"] if name.startswith("block/")}
     for name, n, nf in meta["mesh"]:
         v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3)
         faces = np.frombuffer(f.read(nf * 16), "<u4").reshape(-1, 4)
+        if name in expected:
+            e = expected.pop(name)
+            datum = data["thresholds"][name]
+            foot = np.array([[e.foot, e.y + t] for t in np.linspace(-e.width / 2, e.width / 2, 11)])
+            assert np.max(abs(level(grid, foot) - datum)) < 0.02, name
+            assert abs(datum + e.rise - floors["block/" + e.key]) < 0.001
+            # Verify exported tread planes, direction and clearance above the
+            # interpolated sidewalk through the full width of the stair.
+            faces0 = faces[faces[:, 3] == meta["colors"].index("b7b6b1"), :3]
+            tri = v[faces0]
+            tops = tri[np.ptp(tri[:, :, 2], axis=1) < 1e-5]
+            heights = np.unique(tops[:, 0, 2])
+            assert len(heights) == e.count * 2
+            assert np.allclose(heights[1::2], CURB + e.riser * np.arange(1, e.count + 1))
+            centers = tops.mean(axis=1)
+            x = [centers[centers[:, 2].round(4) == h.round(4), 0].mean() for h in heights[1::2]]
+            assert np.allclose(
+                x, e.foot + (np.arange(e.count) + 0.5) * (e.head - e.foot) / e.count, atol=0.002
+            )
+            assert np.max(level(grid, tops[:, :, :2].reshape(-1, 2)) - datum) < 0.02
+            print(name, "treads", e.count, "rise", e.rise)
         if name in stairs:
             gap = np.abs(level(grid, v[:, :2]) - floors[stairs.pop(name)]).max()
             print(name, "base mismatch", round(gap, 3))
@@ -52,7 +78,7 @@ with gzip.open("web/campus.gz") as f:
             error = np.abs(z.mean(axis=1) - level(grid, tri.mean(axis=1)))
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
-assert not stairs
+assert not stairs and not expected
 assert floors["block/C8 宿舍"] > floors["block/C10 宿舍"] > floors["block/C17 宿舍"]
 assert floors["block/第一饭堂"] > floors["block/第二饭堂"] + 4
 for lake in water.geoms:

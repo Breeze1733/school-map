@@ -27,7 +27,7 @@ data = {
 page = text("index.html").replace('{"three":"./vendor/three.module.js"}', json.dumps(lib))
 page = page.replace(
     "/* data */",
-    "window.PLACES=" + text("places.json").replace("<", "\\u003c") + ";window.DATA=" + json.dumps(data),
+    "window.DATA=" + json.dumps(data),
 )
 page = page.replace('src="./app.js">', ">" + text("app.js"))
 Path("华工大学城3D地图.html").write_text(page, encoding="utf8")

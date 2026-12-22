@@ -144,7 +144,8 @@ def canteen():
     m.skin(top, 0.734, "d3c6af", 0.05, "ac9e8b")
     for j in range(5):
         v = -15.49 - 0.41 * j
-        m.skin(panel(0.5, v, 26, 0.43), 0.718 - 0.113 * j, "c5b8a3", 0.03, "897f73")
+        m.skin(panel(0.5, v, 26, 0.43), 0.718 - 0.113 * j, "999994", 0.03, "5f5e59")
+        m.skin(panel(0.5, v - 0.16, 26, 0.044), 0.721 - 0.113 * j, "c1bfb6")
     ground_keep.append(panel(0.5, -10, 27, 15.6))
     ground_keep.append(panel(0, -24, 15.3, 17))
     ground_keep.append(panel(0, -36, 11.5, 12))

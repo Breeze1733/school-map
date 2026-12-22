@@ -7,7 +7,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 from scipy.interpolate import RBFInterpolator
-from scipy.ndimage import zoom
+from scipy.ndimage import zoom, gaussian_filter1d
+from scipy.spatial import cKDTree
+import shapely as sh
+from entrances import entries
 from shapely import Polygon, union_all
 from shapely.ops import nearest_points
 
@@ -46,8 +49,50 @@ def level(grid, xy):
     )
 
 
+def road_profiles(field):
+    # Estimate a longitudinal profile on each alignment. Taper the correction
+    # over the shoulder, normalising the weights where multiple lanes meet.
+    weight, total = np.zeros_like(field), np.zeros_like(field)
+    for line, width in [*roads, (slip, 9)]:
+        stations = np.linspace(0, line.length, int(np.ceil(line.length)) + 1)
+        pts = sh.get_coordinates(sh.line_interpolate_point(line, stations))
+        z = gaussian_filter1d(level(field, pts), 3, mode="wrap" if line.is_ring else "nearest")
+        left, bottom, right, top = line.buffer(width / 2 + 4).bounds
+        j, i = np.mgrid[
+            max(0, int((bottom - Y0) / STEP)) : min(NY, int((top - Y0) / STEP) + 1),
+            max(0, int((left - X0) / STEP)) : min(NX, int((right - X0) / STEP) + 1),
+        ]
+        xy = np.column_stack((X0 + i.ravel() * STEP, Y0 + j.ravel() * STEP))
+        d, k = cKDTree(pts).query(xy, distance_upper_bound=width / 2 + 3)
+        mask = np.isfinite(d)
+        w = np.clip((width / 2 + 3 - d[mask]) / 4, 0, 1)
+        index = (j.ravel()[mask], i.ravel()[mask])
+        weight[index] += w
+        total[index] += w * z[k[mask]]
+    shift = (total - field * weight) / np.maximum(weight, 1)
+    return field + cv2.GaussianBlur(shift, (5, 5), 0.85) * 0.86
+
+
+def approach_level(road, shape, axes):
+    # A facade near a street is a better indicator than the roof centroid of
+    # a deep courtyard. Limit the correction for blocks far from the sample run.
+    xy = sh.get_coordinates(shape.exterior.segmentize(4))
+    distance, idx = axes.query(xy)
+    close = distance < min(42, np.min(distance) + 8)
+    center = level(road, np.array(shape.centroid.coords))[0]
+    if not np.any(close):
+        return center
+    edge = np.median(level(road, axes.data[idx[close]]))
+    return center + 0.65 * np.clip(edge - center, -1.2, 1.2)
+
+
 def build_levels(meshes):
     road = road_field(json.loads(Path("source/road-levels.json").read_text()))
+    road = road_profiles(road)
+    street_samples = cKDTree(
+        np.vstack([sh.get_coordinates(line.segmentize(2)) for line, _ in [*roads, (slip, 9)]])
+    )
+    raised = {"block/" + e.key for e in entries}
     # Keep roofs, athletics tracks and the pool horizontal. Use upper walls
     # to exclude low paving, fences and detached landscaping in block layers.
     footprints = []
@@ -66,7 +111,9 @@ def build_levels(meshes):
     footprints.append(disk(0, 0, 58, 64))
 
     for name, m in meshes.items():
-        if name in entrances or name.startswith(("block/", "sport/游泳场")):
+        if name in raised:
+            continue
+        if name in entrances or name.startswith("block/"):
             xyz = np.asarray(m.v, "f")
             xy = xyz[xyz[:, 2] > 5, :2] if name.startswith("block/") else xyz[:, :2]
             if len(xy) >= 3:
@@ -82,7 +129,7 @@ def build_levels(meshes):
     pads = np.full_like(road, -1)
     for shape in parts(union_all(footprints)):
         # At tight thresholds tie the base to the approach instead of the back wall.
-        origin = shape.centroid
+        z = approach_level(road, shape, street_samples)
         for key in ("deck/一饭前阶", "deck/商铺外梯", "deck/E1北侧台阶"):
             if shape.covers(anchors[key].centroid):
                 origin = (
@@ -90,16 +137,55 @@ def build_levels(meshes):
                     if key != "deck/E1北侧台阶"
                     else anchors[key].centroid
                 )
-        paint(pads, shape, level(road, np.array(origin.coords))[0])
+                z = level(road, np.array(origin.coords))[0]
+        paint(pads, shape, z)
+    # Release the inferred edges of building pads where a playing field
+    # or a level shore needs a transition. Keep observed landings fixed.
+    # Across narrow spaces (e.g. B4/B6/B8), independently buffered pads
+    # can come within a single grid cell. Interpolate through the gap instead
+    # of introducing a vertical step at the arbitrary edge of the buffers.
+    window = np.ones((5, 5), np.uint8)
+    low = cv2.erode(np.where(pads >= 0, pads, np.inf), window)
+    high = cv2.dilate(pads, window)
+    conflicts = (high - low > 0.32).astype(np.uint8)
+    setback = cv2.dilate(conflicts, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    for lake in water.geoms:
+        if lake.area > 1:
+            paint(setback, lake.buffer(13), 1)
     # The south end of the residential track almost touches the canteen.
     # Use the oval rather than the hull of the stands to keep their levels independent.
+    ovals = []
     for x, y, angle, half, *_ in tracks:
         path = L([np.add([x, y], rotate_xy(0, v, angle)) for v in (-half, half)])
-        paint(pads, path.buffer(51.5), level(road, np.array([[x, y]]))[0])
+        ovals.append((path.buffer(51.5), level(road, np.array([[x, y]]))[0]))
+        paint(setback, path.buffer(64), 1)
+    for outline in anchors.values():
+        paint(setback, outline.buffer(3), 0)
+    pads[setback > 0] = -1
+    for oval, z in ovals:
+        paint(pads, oval, z)
     # Limit the influence of level pads on lanes passing under eaves.
     cap = cv2.distanceTransform(1 - axes, cv2.DIST_L2, 5) * STEP * 0.17
     active = pads >= 0
     pads[active] = (road + (pads - road).clip(-cap, cap))[active]
+    pads[axes > 0] = -1
+    # Keep the road-side apron low under each stair and return ramp. Rise
+    # inside the stone retaining walls, beneath the upper landing only.
+    thresholds = {}
+    for e in entries:
+        loop = roads[6][0]
+        approach = loop.interpolate(loop.project(sh.Point(-105, e.y)))
+        base = round(float(level(road, np.array(approach.coords))[0]), 2)
+        thresholds[e.layer] = base
+        # The convex hull of A4's stair fan overlaps the NE corner of A3.
+        # Relax that unobserved strip while holding the actual fan and A3 west entrance.
+        if e.key == "A3":
+            transition = sh.box(-46, 335, -13, 385)
+            paint(pads, transition.difference(anchors["relief/A4 台地"]), -1)
+            paint(pads, e.pad.difference(transition), base + e.rise)
+        else:
+            paint(pads, e.pad, base + e.rise)
+        paint(pads, e.apron.buffer(0.55, join_style=2), base)
     pads[axes > 0] = -1
     lakes = []
     for lake in water.geoms:
@@ -126,7 +212,7 @@ def build_levels(meshes):
     inside = np.zeros_like(fixed)
     paint(inside, rim.buffer(20), 1)
     fade = (1 - cv2.distanceTransform(1 - inside, cv2.DIST_L2, 5) / 75).clip(0, 1)
-    grid = np.rint((road + blend) * fade * 100).astype("<u2")
+    grid = np.rint((road + blend) * fade * 100).clip(0, 65535).astype("<u2")
     # Eaves and arcades can project beyond a foundation or over the shore.
     # Keep the upper structure rigid even in those cells.
     metres = grid.astype("f") * 0.01
@@ -137,8 +223,18 @@ def build_levels(meshes):
             xy = pts[pts[:, 2] > 5, :2]
             if len(xy):
                 floors[name] = round(float(np.median(level(metres, xy))), 2)
+    for e in entries:
+        floors["block/" + e.key] = round(thresholds[e.layer] + e.rise, 2)
     meta = dict(
-        floors=floors, x0=X0, y0=Y0, step=STEP, nx=NX, ny=NY, lakes=lakes, cm=base64.b64encode(grid).decode()
+        thresholds=thresholds,
+        floors=floors,
+        x0=X0,
+        y0=Y0,
+        step=STEP,
+        nx=NX,
+        ny=NY,
+        lakes=lakes,
+        cm=base64.b64encode(grid).decode(),
     )
     return metres, meta
 

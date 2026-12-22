@@ -2,7 +2,7 @@
   "name": "school-map",
   "private": true,
   "scripts": {
-    "test": "node study/flight.cjs && node study/touch.cjs"
+    "test": "node study/map.cjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

@@ -1,4 +1,4 @@
-"""Campus ground layer for feet and obstacle-aware landing; independent of the camera."""
+"""Ground contact shade and offline geometry checks. Only shade ships with the map."""
 
 from terrain import *
 from library import PORTICO
@@ -162,4 +162,5 @@ canopy = cv2.GaussianBlur(foliage, (21, 21), 4.1)
 ambient = cv2.distanceTransform(walls, cv2.DIST_L2, 3)
 ambient = np.rint(255 - 95 * np.exp(-ambient / 6)).astype(np.uint8)
 ambient = cv2.subtract(ambient, canopy)
-cv2.imwrite("web/ground.png", cv2.merge([ambient, nav, height]), [cv2.IMWRITE_PNG_COMPRESSION, 8])
+if __name__ == "__main__":
+    cv2.imwrite("web/ground.png", ambient, [cv2.IMWRITE_PNG_COMPRESSION, 8])

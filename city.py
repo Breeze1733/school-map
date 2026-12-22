@@ -169,7 +169,9 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
                         B(u + d * f, -0.173, base + 0.7, 0.048, 0.092, h - base - 1.46, "747e80")
                 if kind == "class" and not gallery and k % 2 == 0:
                     B(u, -0.51, 0.19, 0.62, 1.16, h - 0.2, "b76b4e")
-        if not gallery and w > 18:
+        # The two long porticos have a continuous soffit, not a centre awning.
+        portico = key in ("B3", "B4") and abs(xy(X, Y, -A)[1]) < 42
+        if not gallery and w > 18 and not portico:
             B(0, -1.49, base + step - 0.32, min(9, w * 0.38), 3, 0.33, "ede4d0")
             for s in [-1, 1]:
                 B(s * min(3.29, w * 0.15), -2.44, base, 0.22, 0.26, step - 0.33, "cdc8b9")
@@ -702,6 +704,9 @@ if __name__ == "__main__":
     from lakeside import lake_details
 
     lake_details(plant)
+    from entrances import build_entries
+
+    build_entries()
     forest()
     from relief import build_relief
 

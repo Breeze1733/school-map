@@ -17,7 +17,7 @@
 | B12、B13、A5、第二冷站 | 规划公示图、[校区周边影像](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | B12 南侧菱形广场与 B13 东侧交叉铺地按图线定位，材料与局部铺装边界为估计。A5 以 53.75 米为屋顶控制高度。第二冷站按 5L-059 的四层标注重建，屋顶设备排布、数量和机房尺寸为示意。 |
 | 体育场和室外球场 | [暑期场馆安排](https://www2.scut.edu.cn/scutnxq/2026/0720/c8564a632777/page.htm)、公示图、Esri World Imagery、新生指南 | 分开建模两条环道及直道加长段。北场图线未逐道标注，分道数按场地宽度估计。教学区体育场有维修改造计划，尚缺竣工测量。C6 南侧三块排球场按图上线位布置。西三门附近旧图为三块篮球场，影像可见六块横向蓝色小场地，暂按羽毛球场表现。 |
 | 体育馆、泳池与酒店 | [大学城游泳馆通知](https://www2.scut.edu.cn/scutnxq/2026/0507/c8564a626204/page.htm)、下方泳池实拍、Esri World Imagery | 体育馆四面采光带跟随曲面。东池按地面实拍保持露天，西池亮色覆盖面按分段棚顶重建。网球场仅为东北两片加棚。中心酒店西侧一对球场和水池依据影像相对位置布置。遮盖是否常设、材质、净高和池宽仍待核准。 |
-| 商店、取件点和学习空间 | 新生通关指南、[校区物业服务指引](https://www2.scut.edu.cn/scutnxq/xqwyfwyz/list.htm) | 一饭对面超市按三层、砖墙、格栅和竖向店招建模。仁厚里休闲空间补临湖店招与室外桌椅。打印、快递、尚学空间及物业服务用楼栋别名检索，未推断室内门牌或实时营业情况。 |
+| 商店、取件点和学习空间 | 新生通关指南、[校区物业服务指引](https://www2.scut.edu.cn/scutnxq/xqwyfwyz/list.htm) | 一饭对面超市按三层、砖墙、格栅和竖向店招建模。仁厚里休闲空间补临湖店招与室外桌椅。打印、快递、尚学空间及物业服务仅用于辨认楼栋。 |
 
 ### 校道纵坡与建筑基底
 
@@ -25,15 +25,40 @@
 
 | 沿路方向 | 街景记录的 Z 变化 | 模型中对应点的地面变化 |
 | --- | --- | --- |
-| 生活区环路，从[一饭段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221522355675D&pc=1)经 [C8 段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221523045905D&pc=1)到[二饭段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221523486225D&pc=1) | 先降 1.86，再降 3.06 米 | 先降 1.81，再降 3.07 米 |
-| 教学区环路东侧，从[南侧弯道](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325026655D&pc=1)经[低点](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325326505D&pc=1)向[北](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325556635D&pc=1) | 先降 1.47，再升 2.74 米 | 先降 1.42，再升 2.72 米 |
-| 教学区环路西侧，从[体育馆南侧路口附近](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221349499715D&pc=1)向 [A4 西侧弯道](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221348531385D&pc=1) | 下降 2.69 米 | 下降 2.80 米 |
+| 生活区环路，从[一饭段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221522355675D&pc=1)经 [C8 段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221523045905D&pc=1)到[二饭段](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221523486225D&pc=1) | 先降 1.86，再降 3.06 米 | 先降 1.78，再降 3.12 米 |
+| 教学区环路东侧，从[南侧弯道](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325026655D&pc=1)经[低点](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325326505D&pc=1)向[北](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221325556635D&pc=1) | 先降 1.47，再升 2.74 米 | 先降 1.53，再升 2.76 米 |
+| 教学区环路西侧，从[体育馆南侧路口附近](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221349499715D&pc=1)向 [A4 西侧弯道](https://mapsv0.bdimg.com/?qt=sdata&sid=01004800001312221348531385D&pc=1) | 下降 2.69 米 | 下降 2.73 米 |
 
 实景可查看[一饭段](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221522355675D&pos=0_0&z=1&from=PC)、[C8 段](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221523045905D&pos=0_0&z=1&from=PC)和[教学区东侧低点](https://mapsv0.bdimg.com/?qt=pdata&sid=01004800001312221325326505D&pos=0_0&z=1&from=PC)。以上数值取自道路上的点，不能直接当作两栋楼首层之间的实测高差。
 
-`grades.py` 用薄板样条拟合道路起伏，统一抬高 0.5 米以容纳负值，再生成间距 2 米的地形网格。校道中心线优先保留纵坡。根据楼体上部轮廓确定水平基底，结合一饭、商铺和 E1 等入口位置，向路边过渡。楼顶和上层墙面按楼栋统一抬升。门前台阶、路缘和已有山体保留局部高差。楼基、支路、道路横坡及新建区的标高属于推算。
+`grades.py` 用薄板样条拟合道路起伏，统一抬高 0.5 米以容纳负值，再生成间距 2 米的地形网格。沿 43 条车行线约每米重采样，平滑纵断面，按距中心线的距离衰减横向修正，路口将相交的断面加权。缺少入口近照的楼基按楼体上部轮廓，参考临近校道和楼栋中心的估计高度。一饭、商铺和 E1 等采用已有入口约束。楼顶和上层墙面按楼栋统一抬升。门前台阶、路缘和已有山体保留局部高差。楼基、支路、道路横坡及新建区的标高属于推算。
 
 运行 `python study/gradecheck.py` 可复核道路和入口，并逐点留出一个样本，使用其余点预测该处原始 Z。绝对误差中位数约 0.13 米，90 分位约 0.78 米，最大约 2.71 米。这个检查只反映同批记录内部的一致性，无法验证 2013 年之后的道路改造或建筑室内地坪。
+
+### 从校道路面到首层入口
+
+**近期现场画面**
+
+- [校方环校跑图文](https://www2.scut.edu.cn/scutnxq/2026/0106/c8563a616867/page.htm)于 2026 年 1 月发布。[南门附近](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/19d5f4e0-480a-415c-9222-309afa1e8f32.jpg)能看到低矮长阶，[B1 路侧](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/b5c1208c-ea9e-4241-b2ca-c130bc1bbd0a.jpg)能看到缘石和铺地。两张照片无法量出连续路段的纵坡。
+- 2024 年 6 月发布的[校园骑行画面](https://www.bilibili.com/video/BV1BM4m1S7DA/?t=25)约 00:25 至 00:40 可见一饭深色前阶和分隔花池，保留原模型五级的估算。[约 09:40 至 10:05](https://www.bilibili.com/video/BV1BM4m1S7DA/?t=580)可见环境学院一侧的浅阶和红砖门廊。
+- 2025 年 1 月发布的[校园介绍](https://www.bilibili.com/video/BV1MAwheFEhG/?t=200)约 03:20 至 03:40 可见中轴另一侧的门厅、砖柱和横向浅阶。两侧门厅暂按三级、每级 0.13 米建模。其后的通道画面缺少定位参照，未把两侧斜坡套到所有楼门。
+- 视频依据为公开预览帧，时间取近似值。发布日期不能代替拍摄日期。照片和视频的透视、遮挡与镜头俯仰都会影响估读。
+
+**教学区西侧校道**
+
+近期影像没有完整覆盖五处梯口，以下用 2019 年 10 月 9 日的百度全景近照辨读。表中高差仅从底部铺地算至最高踏步。模型另给梯前铺地相对道路基准 0.16 米。每级高度、坡道坡比、扶手和花池宽度均为估算。
+
+| 近照 | 可辨特征 | 模型级数与净升高 |
+| --- | --- | --- |
+| [A1 西门](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124101772P&pos=4_15&z=5&from=PC) · [相邻画幅](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124101772P&pos=4_0&z=5&from=PC) | 主梯比另两处短，分隔花池有细干植物 | 约 10 级，1.40 米 |
+| [A2 西门](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124217992P&pos=4_15&z=5&from=PC) · [相邻画幅](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124217992P&pos=4_0&z=5&from=PC) | 主梯与两侧窄梯之间有连续绿篱，可见梯脚排水沟 | 约 15 级，1.95 米 |
+| [A3 西门](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124347522P&pos=4_15&z=5&from=PC) · [相邻画幅](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124347522P&pos=4_0&z=5&from=PC) | 梯边深色收边，花池间有细干植物 | 约 15 级，1.95 米 |
+| [体育馆东侧](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124223882P&pos=4_7&z=5&from=PC) · [相邻画幅](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124223882P&pos=4_8&z=5&from=PC) | 从路侧升向前坪，北边有折返坡和金属护栏 | 约 11 至 12 级，取 12 级，1.68 米 |
+| [泳池配楼东侧](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124395072P&pos=4_7&z=5&from=PC) · [相邻画幅](https://mapsv0.bdimg.com/?qt=pdata&sid=09004800121910091124395072P&pos=4_8&z=5&from=PC) | 门前从路边上行，南侧为沿墙坡道 | 约 11 至 12 级，取 12 级，1.68 米 |
+
+[规划总图](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf)提供水平位置。教学楼对应图元 34521 至 34612，体育馆对应 43628 至 43633、45594 至 45606，泳池对应 48354、48412 至 48420 和 48614。图例中的车库出入口符号不能当作路面高程。A1 对面仅能确认绿坡，未添加对称楼梯。
+
+在 `entrances.py` 中分别确定梯脚和上沿。五处梯脚与各自最近的校道断面关联，同一入口共用相对基准，避免倾斜地面扭曲单级踏步。A3 东北角和 A4 台地间的空地按两端约束插值。检查仅验证几何衔接，未据此认定有实测精度。
 
 ### 南北天桥和中环东路
 
@@ -140,12 +165,12 @@
 
 以下照片分别提供建筑正面、庭院内部和校道视角。同一处的院系名、楼号和几何位置分开核对。图元编号沿用上文的 2023 年公示图，尺寸均在地图的本地坐标系中计算。
 
-| 搜索位置 | 公开资料 | 采用的细节与局限 |
+| 位置 | 公开资料 | 采用的细节与局限 |
 | --- | --- | --- |
-| 南门中轴、B3、B4 | [法学院网站的南门全景](https://www2.scut.edu.cn/_upload/article/images/db/7e/6fab351b40a9b52fa134b1635220/2191c99c-cb29-45ad-8a30-f55121fc3f1d.jpg)、[中轴草地与横路](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/532ea504-777b-48d5-bc35-c03c23b74540.jpg) | 从校名石看向教学区，两侧楼角有蓝绿色玻璃和白色横挑板。按全景补五段草地两侧的矮篱和方形灌木，横路留出开口。B4 仅参考中轴可见的转角。 |
+| 南门中轴、B3、B4 | [法学院网站的南门全景](https://www2.scut.edu.cn/_upload/article/images/db/7e/6fab351b40a9b52fa134b1635220/2191c99c-cb29-45ad-8a30-f55121fc3f1d.jpg)、[中轴草地与横路](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/532ea504-777b-48d5-bc35-c03c23b74540.jpg) | 从校名石看向教学区，两侧楼角有蓝绿色玻璃和白色横挑板。按全景补五段草地两侧的矮篱和方形灌木，横路留出开口。B4 的转角参考全景，门厅另参考下文所列视频。 |
 | B1 前校道、国际教育学院门厅 | [环校跑中的 B1 立面](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/6f57200f-398d-4cb7-8525-c904e0446cae.jpg)、[斑马线与灯杆](https://www2.scut.edu.cn/_upload/article/images/34/f3/a41572f0474e8933cfe0df8abd63/daca1571-69b4-48fb-a2f2-0de47c622206.jpg)、[国际教育学院](https://www2.scut.edu.cn/sie_cn/) | 临路深色窗带、竖向砖柱、入口和院名按照片比例定位。教学区路灯采用带拉索的悬臂。12 处过街线按道路切向布置，中心虚线避开条纹。路侧铺装分缝及提示砖是推定做法，未逐处确认。 |
 | B3 外立面 | [计算机学院外景](https://www2.scut.edu.cn/cs/2019/0712/c40762a588687/page.htm)中的[玻璃转角](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/a1047eb5-7550-4b87-859e-3881c97def2d.jpg)、[山墙高窗](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/db64cf38-7ba4-406b-8d00-344786e2f77e.jpg)、[竖向砖肋](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/d62d1f18-19e2-4b93-9e49-30cb09a5219d.jpg)和[白色外廊](https://www2.scut.edu.cn/_upload/article/images/c2/59/52a509494f0db81ae4f6a904c7df/c2a08e95-961a-4911-ab91-7fb7c04b237b.jpg) | 用侧面照片辨认窗格、挑板与砖墙的前后关系。窗宽和构件出挑量由照片估算。 |
-| B3 内庭、计算机学院题字石 | [庭院组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588697/page.htm)中的[庭院俯拍](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/d8014ab6-7314-45c0-aa5f-d7311b12f4c4.jpg)和[廊下视角](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/e6d4f347-2317-4af9-8942-65279fb36bd7.jpg)、[树丛组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588698/page.htm)中的[题字石近照](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/a18c024b-cabd-4ff4-b881-a3e28686de9f.jpg)与[林下草地](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/1d3c8afe-b55f-4684-946c-6700ccb1b305.jpg) | 内庭按 22443 设置双层平台、方树池、桌椅和栏杆。B5、B7 只参考 22444、22445 的范围，树位及外围铺装暂为示意。石刻使用网页字体，落位按林地与楼体关系估计。 |
+| B3 内庭、计算机学院题字石 | [庭院组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588697/page.htm)中的[庭院俯拍](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/d8014ab6-7314-45c0-aa5f-d7311b12f4c4.jpg)和[廊下视角](https://www2.scut.edu.cn/_upload/article/images/e1/13/912139df43358ddae239833cfbde/e6d4f347-2317-4af9-8942-65279fb36bd7.jpg)、[树丛组图](https://www2.scut.edu.cn/cs/2019/0712/c40762a588698/page.htm)中的[题字石近照](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/a18c024b-cabd-4ff4-b881-a3e28686de9f.jpg)与[林下草地](https://www2.scut.edu.cn/_upload/article/images/9a/41/30d3060d44899dde82ae522db42b/1d3c8afe-b55f-4684-946c-6700ccb1b305.jpg) | 内庭按 22443 设置双层平台、方树池、桌椅和栏杆。B5、B7 只参考 22444、22445 的范围，树位及外围铺装暂为示意。石块落位按林地与楼体关系估计，省略文字。 |
 | 法学院题字石 | [法字石与西侧连廊](https://www2.scut.edu.cn/_upload/article/images/7e/63/d891fddb4169b4d5a6a11b7af398/d8814987-6720-498a-94b6-0e924d9938a5.jpg)、[法学院](https://www2.scut.edu.cn/law/39715/list.htm)、[新闻与传播学院](https://www2.scut.edu.cn/communication/) | 补 B9 西侧浅色柱廊、楼前矮篱、院名及题字石。石材形状、字形和距楼距离为近似值。 |
 | B11 露天剧场 | [艺术学院概况](https://www2.scut.edu.cn/art/5749/list.htm)中的[剧场与圆厅实景](https://www2.scut.edu.cn/_upload/article/images/8c/26/cbda2fef44eab6299fbebeb701df/575457a0-cbb6-48d9-b00b-9199c7b9aee0.jpg) | 三段看台、两条放射状过道、草坪及横向铺装按图线重建。座面高度及级数由照片估算。圆厅前的两段踏步、斜向通道和侧墙参考 39723 至 39780、39801 至 39837 中的线段。台地标高和连廊仍待测量。 |
 | 体育馆东侧绿坡、泳池西侧绿坡 | [规划图山体图层](https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf) | 以十组相邻坡线限定绿地起伏，避开道路、水面和建筑。图上没有可用的坡高标注，模型采用平滑起伏与渐变边缘，不能用来测量实际坡度。 |
@@ -172,7 +197,6 @@ B1 旁池塘部分边界受道路裁切，与图线上完整闭合的水面仍�
 - `relief.py` 中的 `HILLS` 记录四组山体图元。网格间距 2 米，步行栅格间距 0.5 米，高度量化间距 0.05 米。以上是采样分辨率，实际地形误差未知。
 - `lakeside.py` 中的折桥、亭台与 `village.py` 中的补建构件使用同一坐标系。游泳场看台采用 48347 至 48353。
 - 重新构建后运行 `python study/walkcheck.py`。检查桥面、亭台、道路与湖面是否重叠、岛岸衔接和山体步行高度。测试验证模型与栅格一致性，不代表对实景的测量误差。
-- 在网页搜索“一方亭”“湖心岛”“雅乐黄公祠”“韵湖”“游泳场”对照原图。也可在网址后添加 `#183,506,6,-0.578,-0.07` 回到一方亭机位，参数依次为 X、Y、Z、航向角和俯仰角，角度单位为弧度。
 
 要验证全校区一比一精度，仍需要同一时间、同一坐标和高程基准的竣工总平面、建筑立面、正射影像或激光点云，以及未参与拟合的独立控制点。应分别报告平面偏差和高度误差，并按采集日期复查施工区域。
 

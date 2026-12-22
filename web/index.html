@@ -1,90 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>华南理工大学 · 大学城校区 3D 地图</title>
 <style>
-*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#b5d7ec;color:#172d3e;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif}body{user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#c6dce8;font:13px system-ui,sans-serif;color:#24353e}
 #world{position:fixed;inset:0;touch-action:none;cursor:grab}#world:active{cursor:grabbing}
-[hidden]{display:none!important}
-button,input{border:0;background:none;color:inherit;font:inherit}button{cursor:pointer;transition:background .15s;border-radius:9px;display:grid;align-items:center;justify-content:center;padding:0}button:hover{background:#dfedf6}button:active{background:#ccdfef}
-svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
-#search,aside,#mini,#keys,#telemetry,#guide,#tip,#loading,#dot,#homeLabel,#attribution,#scale{position:fixed;z-index:3}
-.card{background:#fffffff5;border-radius:13px;box-shadow:0 2px 5px #19334e14,0 6px 26px #15283926}
-#search{top:23px;left:24px;width:333px}form{display:flex;padding:6px 9px;align-items:center;height:54px}
-#logo{width:35px;height:35px;background:#1e69dc;color:white;border-radius:10px;flex-shrink:0;box-shadow:inset 0 1px 1px #fff4}#logo svg{width:23px;height:23px}
-input{min-width:0;flex-grow:1;height:100%;outline:none;padding:0 11px;font-weight:500;font-size:15px;user-select:text}input::placeholder{color:#637382;font-weight:400;font-size:14px}
-form button:last-child{width:34px;height:34px;color:#34516d}
-#homeLabel{top:86px;left:27px;color:#fff;text-shadow:0 1px 4px #10222b,0 0 10px #1f3344;font-size:13px;font-weight:600;letter-spacing:.08em;pointer-events:none}
-#results{margin-top:7px;max-height:min(60vh,450px);overflow:auto;padding:6px}
-#results button{display:flex;align-items:center;justify-content:start;padding:11px;gap:10px;text-align:left;width:100%}#results small{display:block;margin-left:auto;color:#637b90;white-space:nowrap}
-#results svg{width:18px;color:#215fb3;flex-shrink:0}#results div{padding:10px;color:#617383;font-size:12px}
-aside{right:24px;top:23px;display:grid;justify-items:center;gap:12px}
-#bearing{width:60px;height:60px;border-radius:50%;position:relative}#bearing svg{height:52px;width:52px;stroke:none;fill:currentColor}
-.stack{padding:5px;display:grid;gap:2px}.stack button{width:39px;height:40px}.stack button[aria-pressed=true]{background:#e2eeff;color:#1761d1}.line{border-top:1px solid #e1e7ec;margin:3px 4px}
-#guide{top:95px;right:96px;width:265px;padding:18px;max-height:calc(100% - 140px);overflow:auto}
-#guide strong{font-size:16px}#guide p{font-size:12px;line-height:1.8;color:#537087;margin:13px 0 0}#guide div{display:flex;justify-content:space-between;margin-top:12px;font-size:13px}
-kbd{font:12px ui-monospace,monospace;color:#274566;background:#e7eff7;padding:3px 6px;border-radius:4px}#guide button{float:right;height:23px;width:23px}
-#mini{right:24px;bottom:32px;border-radius:14px;width:182px;height:148px;border:3px solid #fff;overflow:hidden;cursor:crosshair}
-#mini canvas{width:100%;height:100%;display:block}#mini b{position:absolute;right:6px;top:5px;background:#fff;padding:3px 6px;font-size:10px;border-radius:5px}
-#telemetry,#keys,#tip,#scale{background:#142639da;color:#fff;backdrop-filter:blur(12px);box-shadow:0 3px 14px #17252d30;border-radius:10px}
-#telemetry{bottom:31px;left:24px;padding:13px 15px;display:grid;gap:8px;font-size:12px;min-width:223px}
-#telemetry div{display:flex;justify-content:space-between;gap:13px;align-items:center}
-#telemetry b{font-weight:500;font-size:13px;display:flex;gap:7px;align-items:center}#telemetry b:before{content:"";width:7px;height:7px;background:#58e2c1;border-radius:50%}
-#pos,#alt{font:12px Consolas,monospace;color:#d1e1eb;letter-spacing:.02em}#alt{color:white}
-#keys{bottom:32px;left:50%;transform:translateX(-50%);padding:12px 16px;font-size:12px;white-space:nowrap;transition:opacity .4s;display:flex;gap:15px;align-items:center}
-#keys kbd{background:#ffffff21;color:#fff;margin-right:4px}#keys button{color:#7dc6ff}
-#attribution{bottom:3px;right:4px;font:11px Arial;color:#233f53;background:#ffffffe0;padding:2px 6px;border-radius:5px}a{color:inherit}
-#scale{bottom:110px;left:24px;font-size:11px;padding:4px 8px;text-align:center;pointer-events:none}#scale i{height:5px;display:block;margin-top:2px;border:1px solid white;border-top:0}
-#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-#labels button{position:absolute;white-space:nowrap;display:flex;align-items:center;gap:5px;font-size:13px;letter-spacing:.01em;font-weight:650;color:#1d3f5b;text-shadow:0 0 2px #fff,1px 1px 1px white,-1px -1px 1px white,-1px 1px 1px white,1px -1px 1px white,0 0 6px #fff;pointer-events:auto}
-#labels button:hover{color:#1355b3}
-#labels .district{font-size:17px;color:#3e5356;letter-spacing:.12em}
-#labels .water{color:#126e9e;font-size:15px;letter-spacing:.24em}
-#labels .road{font-size:12px;color:#665f4d;font-weight:500;letter-spacing:.14em}
-#labels .poi:before,#labels .major:before,#labels .metro:before{content:'';width:9px;height:9px;border-radius:50%;background:#2983e5;border:2px solid #fff;box-shadow:0 1px 3px #203c5199}
-#labels .major{font-size:15px;color:#113e79}#labels .metro:before{background:#e14d48;border-radius:3px}#labels .picked{background:#1765ce;color:#fff;font-weight:500;text-shadow:none;padding:6px 11px;box-shadow:0 2px 12px #113f6988}
-#tip{left:50%;top:22px;transform:translateX(-50%);font-size:12px;padding:10px 15px;max-width:80vw;white-space:nowrap}
-#dot{top:50%;left:50%;width:7px;height:7px;border:1px solid #35495b88;border-radius:50%;background:#fff;box-shadow:0 0 6px #182e48;pointer-events:none;transform:translate(-50%,-50%)}
-#loading{inset:0;display:grid;place-content:center;text-align:center;background:#f6fafb;color:#1b4465;gap:16px;letter-spacing:.1em}
-#loading b{font:600 23px 'Microsoft YaHei UI',sans-serif}#loading progress{width:280px;accent-color:#206bdc;height:7px}
-#mobile{display:none}body.clean #search,body.clean aside,body.clean #mini,body.clean #telemetry,body.clean #scale,body.clean #keys,body.clean #labels,body.clean #homeLabel,body.clean #mobile{display:none}
-@media(max-width:1040px){#keys{display:none}}
-@media(max-width:710px),(pointer:coarse){#search{top:12px;left:12px;width:min(315px,calc(100% - 86px))}form{height:47px}#homeLabel{left:15px;top:69px;font-size:11px}aside{top:12px;right:10px;gap:7px}#bearing{width:48px;height:48px}#bearing svg{width:42px;height:42px}.stack{padding:3px}.stack button{height:34px;width:37px}
-#guide{right:68px;top:70px;max-width:calc(100% - 80px)}
-#keys,#scale,#pos,#lock{display:none}#mini{width:101px;height:80px;bottom:21px;right:12px}#telemetry{left:12px;bottom:22px;min-width:0;padding:10px 11px}
-#telemetry div{gap:8px}#telemetry b,#alt{font-size:11px}#attribution{font-size:9px}
-#mobile{display:flex;position:fixed;z-index:3;left:18px;bottom:100px;gap:12px;align-items:center}
-#mobile button,#stick{touch-action:none;background:#1a344c9e;border:1px solid #fff9;border-radius:50%;color:white}
-#stick{width:99px;height:99px;display:grid;place-items:center}#stick i{display:block;width:38px;height:38px;border-radius:50%;background:white;box-shadow:0 1px 7px #25344175}
-#mobile button{width:39px;height:39px;margin:8px 0;font-size:18px}#tip{top:99px;white-space:normal;width:max-content}
-}
+#loading{position:fixed;inset:0;display:grid;place-content:center;gap:12px;background:#eef2ee;text-align:center}
+progress{width:164px;height:5px;accent-color:#346959}
+#attribution{position:fixed;bottom:env(safe-area-inset-bottom,0);right:0;font-size:10px;line-height:1.6;background:#ffffffbf;padding:0 5px}
+a{color:inherit}
+@media(max-width:520px){#attribution{font-size:9px}}
 </style><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head><body>
-<div id="labels"></div>
-<section id="search"><form class="card"><button id="logo" type="button" title="返回华工上空"><svg viewBox="0 0 24 24"><path d="m4 12 16-8-7 17-2-7Z" fill="currentColor"/></svg></button>
-<input aria-label="搜索地图" autocomplete="off" placeholder="搜索楼栋、校门、地铁站…" enterkeyhint="search"><button title="搜索"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg></button></form><div id="results" class="card" hidden></div></section>
-<div id="homeLabel">华南理工大学 · 大学城校区</div>
-<aside><button class="card" id="bearing" title="朝北并水平校正"><svg viewBox="0 0 52 52"><text x="26" y="11" font-size="11" font-weight="700" text-anchor="middle">N</text><path fill="#ee514d" d="m26 13 7 16-7-3-7 3Z"/><path fill="#627b8d" d="m26 44 7-15-7-3-7 3Z"/></svg></button>
-<div class="card stack">
-<button id="home" title="回到校园上空"><svg viewBox="0 0 24 24"><path d="M2 8 12 3l10 5-10 5ZM6 11v6q6 5 12 0v-6m4-3v8"/></svg></button>
-<button id="region" title="大学城全域"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg></button>
-<button id="walk" title="切换步行或飞行" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 13c-2-7 3-12 6-8 2 3 0 5 0 8Zm1 3h5v3q-3 3-5-1ZM14 10c-1-7 4-10 6-6 2 3 0 6-1 7ZM14 13l5 1-1 3q-4 2-4-2Z"/></svg></button>
-<button id="lock" title="锁定鼠标自由转头 · F"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M2 12h6m8 0h6M12 2v6m0 8v6"/></svg></button>
-<div class="line"></div>
-<button id="season" aria-label="春季花木" aria-pressed="true" title="春季花木 B"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.75"/><path d="M9 7C6 1 18 1 15 7C22 3 24 15 17 13C23 18 12 24 12 17C11 24 1 18 7 13C0 15 2 3 9 7Z"/></svg></button>
-<button id="marks"  title="地名标注" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10A8 8 0 0 1 20 10Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-<button id="help" title="操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/></svg></button></div>
-<div class="card stack"><button id="plus" title="沿视线前进"><svg viewBox="0 0 24 24"><path d="M4 12h16m-8-8v16"/></svg></button><button id="minus" title="沿视线后退"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button></div></aside>
-<div id="guide" class="card" hidden><button id="close" title="关闭">✕</button><strong>自由视角</strong>
-<div>原地转头 <kbd>左键拖动 / 方向键</kbd></div><div>平移 <kbd>右键拖动</kbd></div><div>前后左右 <kbd>W A S D</kbd></div><div>上升 / 下降 <kbd>E / Q</kbd></div><div>翻滚 / 回正 <kbd>Z C / R</kbd></div><div>加速 / 精细移动 <kbd>Shift / V</kbd></div><div>锁定 / 释放鼠标 <kbd>F / Esc</kbd></div><div>步行 / 飞行 <kbd>G</kbd></div><div>隐藏界面 / 恢复 <kbd>H</kbd></div><div>回到校园 <kbd>Home</kbd></div>
-<p>滚轮沿视线移动，双击地面或点击小地图前往。步行模式会贴近地面，允许穿越建筑。触屏用左摇杆移动，右侧滑动转向，双指捏合前进或后退。</p>
-<p>相机位置为近似 WGS84 坐标，高度相对校园基准面。校区依据规划图和实景照片建模，校外采用开放地图数据。楼高、坡度与植被含估算，仅供漫游。离线精细区约 13.2 公里见方。</p></div>
-<div id="mini" class="card" title="点击小地图移动"><canvas width="364" height="296"></canvas><b>N ↑</b></div>
-<div id="scale"><span></span><i></i></div>
-<div id="telemetry"><div><b id="mode">自由飞行</b><span id="alt"></span></div><span id="pos"></span><span id="walkChange" hidden></span></div>
-<div id="keys"><span><kbd>WASD</kbd>移动</span><span><kbd>Q E</kbd>升降</span><span>拖动转向</span><button id="more">全部操作</button></div>
-<div id="mobile"><div id="stick"><i></i></div><div><button id="rise">↑</button><button id="sink">↓</button></div></div>
-<div id="dot" hidden></div><div id="tip" hidden></div>
+<div id="loading" role="status">正在加载三维地图<progress max="4" value="0"></progress></div>
 <div id="attribution"><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a target="_blank" href="https://ghzyj.gz.gov.cn/attachment/7/7397/7397365/9127719.pdf">规划总图</a></div>
-<div id="loading"><b>华南理工大学</b><span>正在加载大学城三维地图</span><progress max="5" value="0"></progress></div>
-<script>/* data */</script><script type="module" src="./app.js"></script></body></html>
+<script>/* data */</script><script type="module" src="./app.js"></script>
+</body></html>

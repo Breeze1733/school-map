@@ -7,7 +7,10 @@ from bridges import *
 from lakeside import bridge, pavilion
 import cv2
 
-field = cv2.imread("web/ground.png")
+from navigation import ambient, nav, height
+
+assert np.array_equal(cv2.imread("web/ground.png", cv2.IMREAD_GRAYSCALE), ambient)
+field = cv2.merge([ambient, nav, height])
 
 
 def samples(name, pts):
