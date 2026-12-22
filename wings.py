@@ -1,6 +1,7 @@
 """Residence survey wing endpoints, original sheet pixels, heights in metres."""
 
 from terrain import *
+from residence_site import CENTRES, CLEAR, DOOR, PORTAL_Y, STAIR_BASE, open_bay, portal
 
 data = json.loads(Path("source/residences.json").read_text())
 ivory = "e8e6db"
@@ -73,13 +74,20 @@ def housing(number, g):
     blocks.append(g)
     rng = random.Random(740 + number)
     occupied = []
+    m.wings = []
     for x, y, X, Y, f, *depth in data["WINGS"][str(number)]:
         a = atan2(y - Y, X - x)
         w = hypot(X - x, Y - y) * 0.661
         d = (depth or [14])[0] * 0.661
         cx = ((X + x) * 0.5 - 1064) * 0.661
         cy = (1336 - (Y + y) * 0.5) * 0.661
+        through = number in CENTRES and f == 4
+        if through:
+            # Centre the shallow connecting wings on the drawn wall lines.
+            cy = PORTAL_Y[number]
+            d = 10.09
         B = m.frame(cx, cy, a)
+        m.wings.append((len(m.v), rect(cx, cy, w, d, a), through))
         c = ["b66847", "bb704b", "b56140", "c27851"][number % 4]
         occupied.append(rect(cx, cy, w, d, a))
         if f == 1 or d < 4.8:
@@ -108,32 +116,41 @@ def housing(number, g):
             continue
         step = 3.36 if number > 6 else 3.51
         H = f * step + 0.18
+        if through:
+            B = open_bay(B, CENTRES[number] - cx, step + 0.18)
+            portal(m, number, cy, d, step + 0.18)
         B(0, 0, 0.06, w, d - 2.87, H, c)
-        if number == 8 and abs(cx + 524) < 2:
-            B(-1, d / 2 + 0.21, 0.21, 11.2, 0.65, 6.51, ivory)
-            B(2, d / 2 + 0.56, 1, 4.71, 0.48, 7.32, c)
-            B(-3.59, d / 2 + 0.57, 1.32, 3.68, 0.21, 2.94, "30464b")
-            B(-3.59, d / 2 + 1.43, 4.22, 4.03, 2.17, 0.22, ivory)
+        if through and number == 8:
+            # Keep the photographed raised door and its return stair west of the through bay.
+            front = DOOR
+            entrance = Mesh("entry/C8")
+            door = entrance.frame(front, cy, a)
+            door(-1, d / 2 + 0.21, 0.21, 11.2, 0.65, 6.51, ivory)
+            door(2, d / 2 + 0.56, 1, 4.71, 0.48, 7.32, c)
+            door(-3.59, d / 2 + 0.57, 1.32, 3.68, 0.21, 2.94, "30464b")
+            door(-3.59, d / 2 + 1.43, 4.22, 4.03, 2.17, 0.22, ivory)
             for t in (-5.34, -4.43, -3.59, -2.73, -1.83):
-                B(t, d / 2 + 0.69, 1.32, 0.074, 0.13, 2.86, metal)
-            B(-3.59, d / 2 + 0.69, 3.57, 3.69, 0.12, 0.081, metal)
+                door(t, d / 2 + 0.69, 1.32, 0.074, 0.13, 2.86, metal)
+            door(-3.59, d / 2 + 0.69, 3.57, 3.69, 0.12, 0.081, metal)
             for t in (-4.62, -2.56):
-                B(t, d / 2 + 1.76, 4.17, 0.49, 0.29, 0.061, "fcf6df")
+                door(t, d / 2 + 1.76, 4.17, 0.49, 0.29, 0.061, "fcf6df")
             # West facing return stair off the front landing, from the C8 opening photograph.
             for j in range(8):
-                B(-9.66 + j * 0.35, d / 2 + 1.92, 0.17, 0.354, 2.61, 0.143 * (j + 1), "bbb4ac")
-            B(-4.34, d / 2 + 1.92, 0.17, 5.58, 2.61, 1.14, "c1b9ae")
+                door(-9.66 + j * 0.35, d / 2 + 1.92, 0.17, 0.354, 2.61, 0.143 * (j + 1), "bbb4ac")
+            door(-4.34, d / 2 + 1.92, 0.17, 5.58, 2.61, 1.14, "c1b9ae")
             for v in (d / 2 + 0.67, d / 2 + 3.16):
                 for j in range(4):
-                    B(-9.69 + j * 0.87, v, 0.22 + 0.355 * j, 0.082, 0.075, 1.13, metal)
+                    door(-9.69 + j * 0.87, v, 0.22 + 0.355 * j, 0.082, 0.075, 1.13, metal)
                 for z in (0.54, 0.85, 1.19):
-                    m.beam((cx - 9.83, cy + v, z), (cx - 7.07, cy + v, z + 1.14), 0.044, 0.044, metal, 6)
-                    B(-4.32, v, z + 1.14, 5.53, 0.077, 0.07, metal)
-            p = box(cx - 11, cy + 4, cx + 8, cy + 8.55).difference(drive)
-            m.skin(p, 0.168, "bc9079", 0.028)
+                    entrance.beam(
+                        (front - 9.83, cy + v, z), (front - 7.07, cy + v, z + 1.14), 0.044, 0.044, metal, 6
+                    )
+                    door(-4.32, v, z + 1.14, 5.53, 0.077, 0.07, metal)
+            p = STAIR_BASE.difference(drive)
+            entrance.skin(p, 0.168, "bc9079", -0.2)
             ground_keep.append(p)
-            for t in range(-10, 8):
-                B(t, 7.82, 0.17, 0.041, 1.43, 0.009, "cda997")
+            for t in range(-10, 5):
+                door(t, 7.82, 0.17, 0.041, 1.43, 0.009, "cda997")
         # Face the access gallery into the courtyard. The outer elevation has paired windows.
         inner = 1 if (g.centroid.y - cy) * cos(a) - (g.centroid.x - cx) * sin(a) > 0 else -1
         if number in [8, 9]:
@@ -211,7 +228,7 @@ def housing(number, g):
                 B(t, v, H + 0.65, 0.055, 0.067, 1.27, rail)
         B(0, 0, H, w + 0.27, d + 0.31, 0.235, ivory)
         B(0, 0, H + 0.24, w - 0.46, d - 0.54, 0.095, "a09d93")
-        if w > 26 and not (number == 8 and abs(cx + 524) < 2):
+        if w > 26 and not through:
             B(0, -d / 2 - 1.13, 3.18, 6.21, 2.89, 0.28, ivory)
             B(0, -d / 2 - 1.13, 0.11, 6.7, 3.37, 0.2, "b7b0a6")
             for v in (-2.59, 2.59):
@@ -229,12 +246,14 @@ def housing(number, g):
             for j in range(2):
                 B(0, -d / 2 - 3.33 + j * 0.345, 0.086, 5.19, 0.355, 0.112 * (1 + j), "bfb9b1")
     ground_keep.extend(occupied)
+    # Ground paving and garden surfaces follow the terrain, not the floor plates.
+    m = Mesh(f"site/C{number} 庭院")
     # Recessed garden and a paved edge in each real opening, without paving over roads.
     footprint = join(occupied)
     area = footprint.convex_hull.difference(footprint)
     if area.area > 35:
-        m.skin(footprint.buffer(1.37).difference(drive), 0.152, "c8c2b4", -0.012)
-        garden = area.buffer(-1.62).difference(border)
+        m.skin(footprint.buffer(1.37).difference(drive).difference(CLEAR), 0.152, "c8c2b4", -0.012)
+        garden = area.buffer(-1.62).difference(border).difference(CLEAR)
         m.skin(garden, 0.065, "739455")
         # Common elements from the exterior and corridor photos, restricted to clear courtyards.
         for court in parts(garden.buffer(-1.36)):

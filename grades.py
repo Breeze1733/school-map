@@ -11,6 +11,7 @@ from scipy.ndimage import zoom, gaussian_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 from entrances import entries
+from residence_site import STAIR_BASE, DOOR
 from shapely import Polygon, union_all
 from shapely.ops import nearest_points
 
@@ -93,6 +94,7 @@ def build_levels(meshes):
         np.vstack([sh.get_coordinates(line.segmentize(2)) for line, _ in [*roads, (slip, 9)]])
     )
     raised = {"block/" + e.key for e in entries}
+    housing = {name: m for name, m in meshes.items() if hasattr(m, "wings")}
     # Keep roofs, athletics tracks and the pool horizontal. Use upper walls
     # to exclude low paving, fences and detached landscaping in block layers.
     footprints = []
@@ -111,7 +113,7 @@ def build_levels(meshes):
     footprints.append(disk(0, 0, 58, 64))
 
     for name, m in meshes.items():
-        if name in raised:
+        if name in raised or name in housing:
             continue
         if name in entrances or name.startswith("block/"):
             xyz = np.asarray(m.v, "f")
@@ -139,6 +141,18 @@ def build_levels(meshes):
                 )
                 z = level(road, np.array(origin.coords))[0]
         paint(pads, shape, z)
+    # The long residence blocks span sloping terrain. Keep separate rigid
+    # storeys for each wing, and leave courtyards and open bays on grade.
+    wings = {}
+    for name, m in housing.items():
+        spans = []
+        for start, outline, through in m.wings:
+            pts = sh.get_coordinates(outline.exterior.segmentize(2))
+            z = round(float(np.median(level(road, pts))), 2)
+            spans.append([start, z])
+            if not through:
+                paint(pads, outline.buffer(-0.65), z)
+        wings[name] = spans
     # Release the inferred edges of building pads where a playing field
     # or a level shore needs a transition. Keep observed landings fixed.
     # Across narrow spaces (e.g. B4/B6/B8), independently buffered pads
@@ -164,6 +178,11 @@ def build_levels(meshes):
     pads[setback > 0] = -1
     for oval, z in ovals:
         paint(pads, oval, z)
+    # The marked badminton courts are level locally. They need not share
+    # the same floor height as the neighbouring dorms or each other.
+    for _, x, y, _ in json.loads(Path("source/rackets.json").read_text())["badminton"]:
+        if -610 < x < -420 and 330 < y < 470:
+            paint(pads, sh.box(x - 3.68, y - 7.55, x + 3.68, y + 7.55), level(road, np.array([[x, y]]))[0])
     # Limit the influence of level pads on lanes passing under eaves.
     cap = cv2.distanceTransform(1 - axes, cv2.DIST_L2, 5) * STEP * 0.17
     active = pads >= 0
@@ -171,7 +190,10 @@ def build_levels(meshes):
     pads[axes > 0] = -1
     # Keep the road-side apron low under each stair and return ramp. Rise
     # inside the stone retaining walls, beneath the upper landing only.
-    thresholds = {}
+    # Tie the C8 return stair to the lower, west end of the landing.
+    stair_z = round(float(level(road, np.array([[DOOR - 9.83, 375.48]]))[0]), 2)
+    paint(pads, STAIR_BASE.buffer(0.98, join_style=2), stair_z)
+    thresholds = {"entry/C8": stair_z}
     for e in entries:
         loop = roads[6][0]
         approach = loop.interpolate(loop.project(sh.Point(-105, e.y)))
@@ -226,6 +248,7 @@ def build_levels(meshes):
     for e in entries:
         floors["block/" + e.key] = round(thresholds[e.layer] + e.rise, 2)
     meta = dict(
+        wings=wings,
         thresholds=thresholds,
         floors=floors,
         x0=X0,

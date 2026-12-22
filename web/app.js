@@ -256,6 +256,10 @@ function surfaces(city){
     }
    }`
   shader.fragmentShader='uniform sampler2D uBase; varying vec3 vSite;varying float vWall;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 normalWorld=(vec4(normal,0.)*viewMatrix).xyz;\n'+extra)
+  // Reserve the opaque target's alpha channel for lake pixels. A road
+  // or floor at the same elevation must never acquire water reflections.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
+   if(vWall>2.5&&vWall<3.5&&vSite.z<0.)gl_FragColor.a=0.;`)
  }
  return material
 }
@@ -348,11 +352,21 @@ async function loadMesh(file,city){
    g.setIndex(new T.BufferAttribute(index,1))
   }
   const localZ=new Float32Array(posAttr.length/3),pad=grade.floors[name],threshold=grade.thresholds?.[name]
+  const wings=grade.wings?.[name]
+  let wing=0
   const template=meta.instances[name]||name.startsWith('detail/')
   for(let i=0,k=0;i<localZ.length;i++,k+=3){
    const z=localZ[i]=posAttr[k+2]
    if(template)continue
    const base=threshold??siteLevel(posAttr[k],posAttr[k+1])
+   if(wings){
+    // Only the foot of the wall extends down to the terrain. Don't bend a
+    // floor, or lift the paving under a passage, with the rest of the block.
+    if(wing+1<wings.length&&i>=wings[wing+1][0])wing++
+    const slab=wings[wing][1]
+    posAttr[k+2]+=z<=.061?min(slab,base)-.2:slab
+    continue
+   }
    // Upper walls and roofs stay level. Let the plinth meet the terrain.
    posAttr[k+2]+=pad===undefined?base:base+(pad-base)*clamp(z,0,1)
   }
@@ -579,7 +593,8 @@ function streetPass(){
      return base;
     }
     void main(){
-     vec3 base=texture2D(colorTex,uv0).rgb;
+     vec4 surface=texture2D(colorTex,uv0);
+     vec3 base=surface.rgb;
      float z=eyeZ(uv0);
      vec2 pixel=1./metric.xy;
      float scale=1.10862*z/metric.y;
@@ -602,7 +617,7 @@ function streetPass(){
       float fade=(1.-smoothstep(28.,75.,z))*amount;
       base*=1.-min(.58,.121*occlusion)*fade;
      }
-     gl_FragColor=vec4(reflection(base,z),1.);
+     gl_FragColor=vec4(surface.a<.5?reflection(base,z):base,1.);
      #include <colorspace_fragment>
     }`})
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))

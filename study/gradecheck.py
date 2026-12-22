@@ -11,7 +11,8 @@ from scipy.interpolate import RBFInterpolator
 
 sys.path.insert(0, ".")
 from grades import level, X0, Y0, NX, NY, STEP
-from terrain import roads, slip, water
+from terrain import roads, slip, water, drive
+from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR
 from entrances import entries, CURB
 import shapely as sh
 
@@ -40,11 +41,61 @@ with gzip.open("web/campus.gz") as f:
     assert 0 <= grid.min() <= grid.max() < 20
     floors = data["floors"]
     expected = {e.layer: e for e in entries}
-    assert set(data["thresholds"]) == set(expected)
+    assert set(data["thresholds"]) == set(expected) | {"entry/C8"}
     assert set(floors) == {name for name, n, nf in meta["mesh"] if name.startswith("block/")}
+    wings = data["wings"]
+    assert set(wings) == {f"block/C{i} 宿舍" for i in range(1, 18)}
+    assert not any(CLEAR.contains(sh.Point(x, y)) for rows in meta["instances"].values() for x, y, *_ in rows)
+    route_found = False
     for name, n, nf in meta["mesh"]:
         v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3)
         faces = np.frombuffer(f.read(nf * 16), "<u4").reshape(-1, 4)
+        if name in wings:
+            starts, pads = np.asarray(wings[name]).T
+            assert starts[0] == 0 and np.all(np.diff(starts) > 0) and starts[-1] < len(v)
+            if name in ("block/C8 宿舍", "block/C9 宿舍"):
+                number = int(name[7])
+                # Compare the paved strip with the full projected faces, not
+                # just vertices. A slab spanning the bay could close both ends.
+                z = pads[np.searchsorted(starts, np.arange(n), side="right") - 1]
+                z = z + v[:, 2]
+                indices = faces[:, :3]
+                tri = v[indices, :2]
+                bounds = np.array(ROUTE.bounds)
+                near = np.all(tri.max(axis=1) > bounds[:2], axis=1) & np.all(
+                    tri.min(axis=1) < bounds[2:], axis=1
+                )
+                assert near.any()
+                # The slab spans an entire wing. Bound the terrain only under
+                # its crossing, not at far corners outside the passage. On a
+                # bilinear grid maxima occur at corners of the clipped cells.
+                lower = np.maximum(bounds[:2], tri[near].min(axis=(0, 1)))
+                upper = np.minimum(bounds[2:], tri[near].max(axis=(0, 1)))
+                xs, ys = [
+                    np.arange(np.floor(a / STEP), np.ceil(b / STEP) + 1).clip(a / STEP, b / STEP) * STEP
+                    for a, b in zip(lower, upper)
+                ]
+                ground = level(grid, np.stack(np.meshgrid(xs, ys), axis=-1).reshape(-1, 2))
+                clearance = z[indices[near]].min() - ground.max() - PAVING - 0.02
+                assert clearance > 2.65, (name, clearance)
+                y = PORTAL_Y[number]
+                ends = level(grid, np.array([[-595, y], [-444, y]]))
+                assert ends[1] - ends[0] > 1.5
+                print(name, "clearance above paving", round(clearance, 2), "west/east ground", ends)
+        if name == "entry/C8":
+            assert v[:, 0].max() < ROUTE.bounds[0]
+            foot = level(grid, np.array([[DOOR - 9.83, 375.48]]))[0]
+            assert abs(foot - data["thresholds"][name]) < 0.025
+        if name == "paths/C8-C9":
+            route_found = True
+            tri = v[faces[:, :3]]
+            # The lanes supply the surface where the two curved roads cross.
+            top = tri[tri[:, :, 2].min(1) > -0.02, :, :2]
+            surface = sh.union_all(sh.polygons(top), grid_size=0.0001)
+            assert ROUTE.difference(drive).difference(surface).area < 0.01
+            assert surface.intersection(drive).area < 0.01
+            edge = sh.distance(sh.points(v[:, :2]), drive.boundary) < 0.002
+            assert edge.any() and v[edge, 2].max() < 0.002
         if name in expected:
             e = expected.pop(name)
             datum = data["thresholds"][name]
@@ -78,7 +129,7 @@ with gzip.open("web/campus.gz") as f:
             error = np.abs(z.mean(axis=1) - level(grid, tri.mean(axis=1)))
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
-assert not stairs and not expected
+assert not stairs and not expected and route_found
 assert floors["block/C8 宿舍"] > floors["block/C10 宿舍"] > floors["block/C17 宿舍"]
 assert floors["block/第一饭堂"] > floors["block/第二饭堂"] + 4
 for lake in water.geoms:

@@ -135,6 +135,8 @@ def plaza_edge(m, plant):
 
 
 def gutters(m):
+    from residence_site import CLEAR
+
     # Local tangents keep gratings and kerb seams clear of junction mouths.
     for i, (g, w) in enumerate(roads):
         if i == 26:
@@ -146,7 +148,7 @@ def gutters(m):
             B = m.frame(p.x, p.y, a)
             for s in (-1, 1):
                 u, v = xy(0, s * (w / 2 + 0.3), a)
-                if drive.contains(Point(p.x + u, p.y + v)):
+                if drive.contains(Point(p.x + u, p.y + v)) or CLEAR.contains(Point(p.x + u, p.y + v)):
                     continue
                 v = s * (w / 2 - 0.19)
                 B(0, v, 0.009, 0.72, 0.332, 0.008, "394044")

@@ -21,7 +21,10 @@ def source_road():
     from bridgeheads import kerb_cuts
 
     bridgeAxes = bridge_axes()
-    drops = kerb_cuts()
+    from residence_site import ROUTE, passage
+
+    passage()
+    drops = kerb_cuts().union(ROUTE)
     from roadside import crossing_sites, mark_crossings, teaching_light
 
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
