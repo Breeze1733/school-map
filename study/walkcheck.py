@@ -175,7 +175,7 @@ for lane in (-2, 0, 2):
     assert np.max(np.abs(np.diff(z))) <= 0.31 and np.all(np.diff(z) <= 0.01)
 print("D4 entrance: sloping pavement and roadside steps")
 
-# From the west stairs turn towards the canteen only after reaching grade.
+# The west stair runs straight out onto the square on the same axis.
 # Check both the raster and actual bridge solids, including the former spur.
 from bridgeheads import plaza_exit, paving
 from field_details import second_xy
@@ -186,22 +186,30 @@ for lane in (-1.5, 0, 1.5):
     # Start the ground check half a metre beyond the last riser so
     # the nearest raster cell is clear of the stair in all three lanes.
     foot = northXY(north_foot + 0.5, lane)
-    plaza = L([foot, northXY(136, lane), northXY(136, 6), northXY(133 + lane, 12), northXY(132 + lane, 17)])
-    assert aprons.covers(plaza)
-    stairs = L([northXY(north_end - 1, lane), foot])
-    ground_path = L([*plaza.coords, second_xy(5.4 + lane, -3.95)])
-    route = [stairs.interpolate(d).coords[0] for d in np.arange(0, stairs.length, 0.1)]
-    start_ground = len(route)
-    route.extend(ground_path.interpolate(d).coords[0] for d in np.arange(0, ground_path.length, 0.1))
-    route.append(ground_path.coords[-1])
+    forward = northXY(north_foot + 25, lane)
+    assert aprons.covers(L([foot, forward]))
+    # Hold the heading from the bridge all the way across the apron.
+    line_out = L([northXY(north_end - 1, lane), forward])
+    start_ground = round(line_out.project(Point(foot)) / 0.1)
+    route = [line_out.interpolate(d).coords[0] for d in np.arange(0, line_out.length, 0.1)]
     west_routes.append(route)
     levels = [ground_sample(x, y) for x, y in route]
     assert all(k in (24, 0) for k, _ in levels)
     assert abs(levels[0][1] - north_top) < 0.04
     assert all(k == 0 and 0.14 < h < 0.31 for k, h in levels[start_ground:])
     assert all(-0.46 <= z - h <= 0.11 for (_, h), (_, z) in zip(levels, levels[1:]))
+    print("North stairs straight onto the square", lane, len(route), "samples")
+
+    # Independently verify access to the facade from within the square.
+    square = L([northXY(136, lane), northXY(136, 6), northXY(133 + lane, 12), northXY(132 + lane, 17)])
+    assert aprons.covers(square)
+    entrance = L([*square.coords, second_xy(5.4 + lane, -3.95)])
+    approach = [entrance.interpolate(d).coords[0] for d in np.arange(0, entrance.length, 0.1)]
+    approach.append(entrance.coords[-1])
+    west_routes.append(approach)
+    entry_levels = [ground_sample(*p) for p in approach]
+    assert all(k == 0 and 0.14 < h < 0.31 for k, h in entry_levels)
     assert ground_sample(*second_xy(5.4, -1))[0] == 255
-    print("North stairs to canteen square", lane, len(route), "samples")
 
     # Test all the way out to each road. Check paving coverage as well as
     # height, since bare grass can have the same raster value as a footway.
