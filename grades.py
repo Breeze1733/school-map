@@ -11,6 +11,7 @@ from scipy.ndimage import zoom, gaussian_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 from entrances import entries
+import residence_slope as slope
 from residence_site import STAIR_BASE, DOOR, CLEAR
 from shapely import Polygon, union_all
 from shapely.ops import nearest_points
@@ -88,13 +89,18 @@ def approach_level(road, shape, axes):
 
 
 def build_levels(meshes):
-    road = road_field(json.loads(Path("source/road-levels.json").read_text()))
+    rows = json.loads(Path("source/road-levels.json").read_text())
+    road = road_field(rows)
     # Preserve the continuous field through the two passages. Otherwise
     # the C8 landing and the level court pads tug the two edges apart.
     corridor = np.zeros_like(road, "uint8")
     paint(corridor, CLEAR.buffer(STEP / 2), 1)
     smooth = cv2.GaussianBlur(corridor.astype("f"), (5, 5), 0.9)
     road += (road_profiles(road) - road) * (1 - smooth)
+    j, i = np.ogrid[:NY, :NX]
+    x, y = X0 + i * STEP, Y0 + j * STEP
+    stair_base = slope.fit_slope(road, rows, x, y)
+    paint(corridor, slope.CLEAR.buffer(STEP / 2), 1)
     street_samples = cKDTree(
         np.vstack([sh.get_coordinates(line.segmentize(2)) for line, _ in [*roads, (slip, 9)]])
     )
@@ -198,7 +204,7 @@ def build_levels(meshes):
     # Tie the C8 return stair to the lower, west end of the landing.
     stair_z = round(float(level(road, np.array([[DOOR - 9.83, 375.48]]))[0]), 2)
     paint(pads, STAIR_BASE.buffer(0.98, join_style=2), stair_z)
-    thresholds = {"entry/C8": stair_z}
+    thresholds = {"entry/C8": stair_z, slope.STAIRS: stair_base}
     for e in entries:
         loop = roads[6][0]
         approach = loop.interpolate(loop.project(sh.Point(-105, e.y)))

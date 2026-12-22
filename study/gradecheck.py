@@ -14,6 +14,7 @@ from grades import level, X0, Y0, NX, NY, STEP
 from terrain import roads, slip, water, drive
 from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR, RETURNS, CENTRES, EDGES, SOUTH, NORTH
 from entrances import entries, CURB
+import residence_slope as slope
 import shapely as sh
 
 # Internal reconstruction error only. Samples on the same run are correlated.
@@ -41,12 +42,26 @@ with gzip.open("web/campus.gz") as f:
     assert 0 <= grid.min() <= grid.max() < 20
     floors = data["floors"]
     expected = {e.layer: e for e in entries}
-    assert set(data["thresholds"]) == set(expected) | {"entry/C8"}
+    assert set(data["thresholds"]) == set(expected) | {"entry/C8", slope.STAIRS}
     assert set(floors) == {name for name, n, nf in meta["mesh"] if name.startswith("block/")}
     wings = data["wings"]
     assert set(wings) == {f"block/C{i} 宿舍" for i in range(1, 18)}
     assert not any(CLEAR.contains(sh.Point(x, y)) for rows in meta["instances"].values() for x, y, *_ in rows)
+    assert not any(
+        slope.CLEAR.contains(sh.Point(x, y))
+        and not (
+            key == "trees/shrub"
+            and (
+                slope.GARDEN.contains(sh.Point(x, y))
+                or x < slope.CENTRE - slope.WIDTH / 2
+                and slope.TOP < y < slope.FOOT
+            )
+        )
+        for key, rows in meta["instances"].items()
+        for x, y, *_ in rows
+    )
     route_found = False
+    split_approach = set()
     for name, n, nf in meta["mesh"]:
         v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3)
         faces = np.frombuffer(f.read(nf * 16), "<u4").reshape(-1, 4)
@@ -115,6 +130,41 @@ with gzip.open("web/campus.gz") as f:
             along = np.max(abs(np.diff(z, axis=1))) / 0.25
             print("Passage terrain, max transverse and longitudinal grades", cross, along)
             assert max(cross, along) < 0.06
+        if name == slope.STAIRS:
+            split_approach.add(name)
+            datum = data["thresholds"][name]
+            nosing = v[faces[faces[:, 3] == meta["colors"].index("e1ddd4"), :3]]
+            assert len(nosing)
+            # Each nosing spans the full width of a level tread. Compare
+            # individual faces with the ground to catch buried lower steps.
+            levels = np.unique(nosing[:, :, 2])
+            count = sum(slope.COUNTS)
+            assert len(levels) == 2 * count
+            assert np.allclose(levels[::2], 0.07 + np.arange(1, count + 1) * slope.RISER)
+            edges = [nosing[nosing[:, :, 2] == h, 1].max() for h in levels[::2]]
+            gaps = -np.diff(edges)
+            expected_gaps = np.full(count - 1, slope.TREAD)
+            expected_gaps[slope.COUNTS[0] - 1] += slope.REST
+            assert np.allclose(gaps, expected_gaps, atol=0.0001)
+            steps = v[faces[faces[:, 3] == meta["colors"].index("aba59c"), :3]]
+            tops = steps[(np.ptp(steps[:, :, 2], axis=1) < 1e-5) & np.isin(steps[:, 0, 2], levels[::2])]
+            assert len(tops) == count * 2
+            points = tops.reshape(-1, 3)
+            assert np.all(level(grid, points[:, :2]) < datum + points[:, 2])
+            ends = np.array([[slope.CENTRE, slope.FOOT], [slope.CENTRE, slope.TOP - 1.66]])
+            assert np.allclose(level(grid, ends), [datum, datum + slope.RISE], atol=0.015)
+            print("C10-C11 stair", count, "model treads, rise", round(slope.RISE, 2))
+        if name == "paths/C10-C11":
+            split_approach.add(name)
+            surface = v[faces[faces[:, 3] == meta["colors"].index("a39f96"), :3]]
+            surface = surface[surface[:, :, 2].min(1) > -0.02]
+            paving = sh.union_all(sh.polygons(surface[:, :, :2]), grid_size=0.0001)
+            assert slope.PAVED.difference(drive).difference(paving).area < 0.01
+            ys = np.arange(502, 546.01, 0.5)
+            for x in np.linspace(slope.WEST, slope.EAST, 7):
+                z = level(grid, np.column_stack((np.full_like(ys, x), ys)))
+                assert np.all((np.diff(z) <= 0) & (np.diff(z) > -0.05))
+                assert abs(z[0] - z[-1] - slope.RISE) < 0.025
         if name in expected:
             e = expected.pop(name)
             datum = data["thresholds"][name]
@@ -157,6 +207,20 @@ with gzip.open("web/campus.gz") as f:
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
 assert not stairs and not expected and route_found
+assert split_approach == {slope.STAIRS, "paths/C10-C11"}
+assert floors["block/C10 宿舍"] > floors["block/C12 宿舍"]
+# Test the actual terrain on the two sides as well as the building metadata.
+east, west = level(grid, np.array([[-465, 548], [-601, 570]]))
+assert east > west
+print("C10 north / C12 south ground", east, west)
+# The field is fitted to the projected roadway stations. This checks
+# preservation through gridding and export, not absolute survey accuracy.
+samples = np.array(sorted((x, z) for _, x, y, z in rows if -618 < x < -420 and 553 < y < 559))
+axis = roads[14][0]
+projected = np.array([axis.interpolate(axis.project(sh.Point(x, 558))).coords[0] for x in samples[:, 0]])
+heights = level(grid, projected)
+assert len(samples) == 30 and (np.diff(heights) > 0).all()
+assert max(abs(heights - samples[:, 1] - 0.5)) < 0.02
 assert floors["block/C8 宿舍"] > floors["block/C10 宿舍"] > floors["block/C17 宿舍"]
 assert floors["block/第一饭堂"] > floors["block/第二饭堂"] + 4
 for lake in water.geoms:
@@ -174,6 +238,9 @@ for i, (line, _) in enumerate([*roads, (slip, 9)]):
 print(len(roads) + 1, "road centrelines checked")
 station = {r[0][16:23]: z for r, z in zip(rows, level(grid, pts[:, :2]))}
 for start, end, delta in [
+    ("1527241", "1528056", -2.51),
+    ("1527400", "1527496", -0.70),
+    ("1527546", "1527596", -0.09),
     ("1523031", "1523270", -1.79),
     ("1210416", "1210545", -3.04),
     ("1522355", "1523045", -1.86),

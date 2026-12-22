@@ -354,11 +354,20 @@ def garden():
                 )
         for t in [-0.32, 0, 0.32]:
             cycad(x + t * w, y, r.uniform(0.81, 1.15))
+    from residence_slope import COURT, EAST
+    from residence_site import graded_surface
+
+    for x, y in [(-522, 542.6), (-520, 537.5), (-523.1, 534.9)]:
+        cycad(x, y, 1.12)
     # Path from the open end of the court up to the existing connecting walk.
-    strip = rect(-495, 526.87, 33.2, 2.28).difference(drive)
-    m.skin(strip, 0.178, "c7947d", 0.04)
+    strip = COURT.difference(drive)
+
+    def court_height(x, y):
+        return 0.07 + 0.108 * min(1, (x - EAST) / 2.5)
+
+    graded_surface(m, strip, court_height, "c7947d")
     for x in np.arange(-511.37, -478.6, 1.1):
-        fine.cuboid(x, 526.87, 0.178, 0.02, 2.24, 0.008, "d4b4a0")
+        fine.cuboid(x, 526.87, court_height(x, 526.87), 0.02, 2.24, 0.008, "d4b4a0")
     ground_keep.extend([strip, box(-498.81, 528.75, -481.71, 533.01), box(-494.34, 520.9, -481.24, 525.12)])
 
 

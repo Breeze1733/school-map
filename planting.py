@@ -350,4 +350,7 @@ def shrubbery():
 
     for offset in (4.8, 5.55):
         row([southXY(s, offset) for s in (108, 116, 124, 132, 136)], 0.16, 0.93)
+    from residence_slope import planting
+
+    planting(m)
     print("Shrubs", len(instances["trees/shrub"]))

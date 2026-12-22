@@ -23,15 +23,18 @@ def source_road():
     bridgeAxes = bridge_axes()
     from residence_site import CLEAR, ROUTE, graded_surface, passage
 
+    import residence_slope as slope
+
     passage()
-    drops = kerb_cuts().union(ROUTE)
+    slope.approach()
+    drops = kerb_cuts().union(ROUTE).union(slope.APRON)
     from roadside import crossing_sites, mark_crossings, teaching_light
 
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
     m = Mesh("street")
     # Surface layering at the city boundary. No vertical skirt or slab.
     m.skin(rim.difference(water), -0.058, "cbc8b8")
-    m.skin(landscape.difference(ROUTE), 0.012, "7ca760")
+    m.skin(landscape.difference(ROUTE).difference(slope.CLEAR), 0.012, "7ca760")
     m.skin(water, -0.181, "318697")
     m.skin(water.buffer(0.44).difference(water), 0.17, "c6bbb0", -0.23, "9b9485")
     m.skin(border.difference(drive).difference(drops), 0.13, "c4c0af", -0.11)
