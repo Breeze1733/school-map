@@ -28,6 +28,7 @@ nav = np.zeros((N, N), np.uint8)
 height = np.full((N, N), 5, np.uint8)
 walls = np.full((N, N), 255, np.uint8)
 fill(nav, water, 98)
+fill(height, border, 3)  # 13 cm paving, quantized to the nearest 5 cm
 fill(height, drive, 0)
 fill(height, disk(0, 0, 55.8, 90), 39)
 fill(height, arc(0, 0, 55.6, 67, radians(97), radians(223)), 39)

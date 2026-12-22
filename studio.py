@@ -221,7 +221,7 @@ class Mesh:
 faces6 = ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))
 
 
-def save(path="web/campus.gz"):
+def save(path="web/campus.gz", *, levels=None):
     meta = []
     body = bytearray()
     for n, m in layers3.items():
@@ -229,6 +229,10 @@ def save(path="web/campus.gz"):
             continue
         vs = np.array(m.v, "<f4")
         fs = np.array(m.f, "<u4")
+        if levels is not None and not hasattr(m, "sprays"):
+            from grades import conform
+
+            vs, fs = conform(levels[0], n, vs, fs)
         assert np.isfinite(vs).all() and fs[:, :3].max() < len(vs), n
         meta.append((n, len(vs), len(fs)))
         body.extend(vs.tobytes())
@@ -244,6 +248,8 @@ def save(path="web/campus.gz"):
         instances={n: [list(map(rnd, row)) for row in group] for n, group in instances.items()},
         tags=tags,
     )
+    if levels is not None:
+        desc["grade"] = levels[1]
     hdr = json.dumps(desc, ensure_ascii=False, separators=(",", ":")).encode()
     hdr += b" " * (-len(hdr) % 4)
     with (

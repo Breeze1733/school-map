@@ -93,7 +93,7 @@ function facades(){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,alphaTest:.28,transparent:true}))
   m.rotation.order='ZXY';m.rotation.z=angle+PI/2;m.rotation.x=PI/2
-  m.position.set(x,y,z);scene.add(m)
+  m.position.set(x,y,z+siteLevel(x,y));scene.add(m)
  }
  lettering('西亚兴安',-414.47,254.52,7.29,0,1.59,5.12,'#f3e9dd',true)
  lettering('西亚兴安超市',-412.75,265.93,4.14,0,7.43,0.98,'#fff1db')
@@ -138,11 +138,46 @@ function facades(){
   lettering(letter,-120+x*cos(a)-y*sin(a),-6+x*sin(a)+y*cos(a),11.86,a+atan2(25*sin(t),17*cos(t)),1.24,1.35,'#f4ebda')
  }
 }
+// Mesh heights and the navigation raster are relative to the same site datum.
+let grade
+function initLevels(data){
+ const bytes=atob(data.cm),z=new Float32Array(data.nx*data.ny)
+ for(let i=0;i<z.length;i++)z[i]=(bytes.charCodeAt(i*2)+256*bytes.charCodeAt(i*2+1))*.01
+ grade={...data,cm:null,z}
+}
+function siteLevel(x,y){
+ const {x0,y0,step,nx,ny,z}=grade
+ const u=(x-x0)/step,v=(y-y0)/step
+ if(u<0||v<0||u>=nx-1||v>=ny-1)return 0
+ const i=u|0,j=v|0,k=i+j*nx,a=u-i,b=v-j
+ return (1-b)*((1-a)*z[k]+a*z[k+1])+b*((1-a)*z[k+nx]+a*z[k+nx+1])
+}
+function lakeLevel(){
+ let near=Infinity,h=0
+ for(const [x,y,z] of grade.lakes){
+  const d=(x-pos.x)**2+(y-pos.y)**2
+  if(d<near){near=d;h=z}
+ }
+ return h
+}
+function altitude(){return pos.z-siteLevel(pos.x,pos.y)}
 function addGround(){
  for(const [id,width,z] of [['horizon',73500,-.83],['land',info.span,-.29]]){
   // Subdivide the regional planes so clipping a 73.5 km triangle near the
   // camera cannot put it above a bridge or lake in the depth buffer.
-  const ground=new T.Mesh(new T.PlaneGeometry(width,width,128,128),new T.MeshLambertMaterial({map:textures[id]}))
+  const n=id==='land'?512:128
+  const g=new T.PlaneGeometry(width,width,n,n)
+  if(id==='land'){
+   // Concentrate vertices around the campus while preserving regional UVs.
+   const {position,uv}=g.attributes
+   const axis=t=>Math.sign(t)*(abs(t)<=192?abs(t)*6:1152+(abs(t)-192)*(width/2-1152)/64)
+   for(let i=0;i<position.count;i++){
+    const x=axis(i%(n+1)-n/2),y=axis(n/2-Math.floor(i/(n+1)))
+    position.setXYZ(i,x,y,siteLevel(x,y))
+    uv.setXY(i,x/width+.5,y/width+.5)
+   }
+  }
+  const ground=new T.Mesh(g,new T.MeshLambertMaterial({map:textures[id]}))
   ground.position.z=z;ground.receiveShadow=true;scene.add(ground);grounds.push(ground)
  }
 }
@@ -152,7 +187,7 @@ function surfaces(city){
  material.customProgramCacheKey=()=>city?'regional-v2':'campus-v7'
  material.onBeforeCompile=shader=>{
   shader.uniforms.uBase={value:terrain}
-  shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=position;vWall=kind;')
+  shader.vertexShader='varying vec3 vSite; varying float vWall;attribute float kind;attribute float localZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSite=vec3(position.xy,localZ);vWall=kind;')
   const extra=city?`
    if(abs(normalWorld.z)<.3){
     float u=(vSite.x*.94+vSite.y*.79)/3.51;
@@ -347,6 +382,7 @@ async function loadMesh(file,city){
  const buf=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let off=4+new DataView(buf).getUint32(0,true)
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,off-4)))
+ if(!city)initLevels(meta.grade)
  const pal=meta.colors.map(c=>new T.Color('#'+c).toArray().map(n=>Math.round(255*n)))
  const types=meta.colors.map(c=>c==='fff1ce'?12:c==='304844'?11:['617a38','68834c','79654d','746348','88755b','527635','557a31','456334','577a31','537634','627e34','698937','78953b','829f3f','52713a','749546','839b4a','789339','64803f'].includes(c)?10:
   ['b38770','c8c5bc','c9c6bc','c3bdb0','bba999','a25f48','b4b6ad','bc9079','cdc6b5','d3c6af','c6c1b3','c5c3b9','c9c7c2','b3b2af','bdbcb7','a2a4a1','ceccc4','b9b9b4','d8d3c5','c4c0af','c7bda7','ccc8be','ddd7c9','8d9592','a2a49b','c7c2b7','c3beb3','ae9e8f','bdb6a7','bcb7ae','b7b3a8','c4bfb3'].includes(c)?9:
@@ -376,6 +412,16 @@ async function loadMesh(file,city){
    }
    g.setIndex(new T.BufferAttribute(index,1))
   }
+  const localZ=new Float32Array(posAttr.length/3),pad=grade.floors[name]
+  const template=meta.instances[name]||name.startsWith('detail/')
+  for(let i=0,k=0;i<localZ.length;i++,k+=3){
+   const z=localZ[i]=posAttr[k+2]
+   if(template)continue
+   const base=siteLevel(posAttr[k],posAttr[k+1])
+   // Upper walls and roofs stay level. Let the plinth meet the terrain.
+   posAttr[k+2]+=pad===undefined?base:base+(pad-base)*clamp(z,0,1)
+  }
+  g.setAttribute('localZ',new T.BufferAttribute(localZ,1))
   const bridgeDeck=name==='deck/南天桥'||name==='deck/北天桥'
   if(bridgeDeck){
    for(let j=0;j<n;j++)if(kind[j]===9)kind[j]=13
@@ -396,9 +442,9 @@ async function loadMesh(file,city){
   const rows=meta.instances[name]
   function put(obj){
    obj.name=name;obj.castShadow=!name.startsWith('net/')&&!name.startsWith('glazing/');obj.receiveShadow=true;scene.add(obj)
-   if(bridgeDeck||name==='relief/南天桥生活区梯脚'){
+   if(bridgeDeck||walkSurfaces.has(name)){
     g.computeBoundingBox()
-    bridgeFloors.push(obj)
+    floorMeshes.push(obj)
    }
    if(city||name.startsWith('block/'))stands.push(obj)
    if(name.startsWith('fine/'))closeups.push(obj)
@@ -414,7 +460,7 @@ async function loadMesh(file,city){
    for(const [x,y,z,a,s,h] of rows){
     const key=Math.floor(x/160)+'/'+Math.floor(y/160)
     if(!groups.has(key))groups.set(key,[])
-    dummy.position.set(x,y,z);dummy.rotation.z=a;dummy.scale.set(s,s,h);dummy.updateMatrix()
+    dummy.position.set(x,y,z+siteLevel(x,y));dummy.rotation.z=a;dummy.scale.set(s,s,h);dummy.updateMatrix()
     groups.get(key).push(dummy.matrix.clone())
    }
    for(const ms of groups.values()){
@@ -427,7 +473,7 @@ async function loadMesh(file,city){
  $('progress').value++
 }
 function makePlaces(tags){
- const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z),kind,rank,alias})
+ const add=(name,x,y,z,kind,rank,alias='')=>places.push({name,p:V(x,y,z+siteLevel(x,y)),kind,rank,alias})
  const services={
   '南天桥体育馆口':'南桥东口 体育馆桥头 南天桥东侧','南天桥生活区口':'南桥西口 一饭桥头 南天桥西侧 南天桥推车坡 南桥推车坡',
   '北天桥网球场口':'北桥东口 网球场桥头 北天桥东侧','北天桥二饭口':'北桥西口 二饭桥头 北天桥西侧 北桥推车坡 北天桥推车坡 北天桥推车槽',
@@ -453,6 +499,9 @@ function makePlaces(tags){
   add(name,x,y,h+2.3,name.endsWith('湖')?'water':important?'major':'poi',important?2:3,extra+' '+(services[name]||'')+(name==='图书馆'?' T3 library':name==='南门'?' 正门 gate 校名石 校训石 南门广场':name==='南天桥'?' 南区天桥 南区人行天桥 南桥 一饭天桥':name==='北天桥'?' 北区天桥 北区人行天桥 北桥 二饭天桥':name==='第一饭堂'?' 一饭 第一食堂':name==='第二饭堂'?' 二饭 第二食堂':name.startsWith('E')?' E区 研究生公寓 知行空间 一站式学生社区 E区快递服务中心':name==='中心广场'?' 文雍广场':name==='医保中心'?' 校医院 门诊部':name==='B12'?' 基础实验楼 实验楼':name==='生活区商铺'?' 二饭对面':name==='C10 林荫路'?' C17 校道 林荫大道':name==='学术大讲堂'?' T1 礼堂':''))
  }
  add('华南理工大学 · 大学城校区',-30,104,55,'major',0,'华工 SCUT')
+ add('生活区环路 · 一饭段',-376.4,219.5,1.9,'road',5,'校道 坡度 下坡 一饭到二饭')
+ add('教学区环路 · 东段',230.6,94.3,1.9,'road',5,'校道 坡度 上坡')
+ add('教学区环路 · 体育馆段',-108.3,159.2,1.9,'road',5,'校道 坡度 体育馆东侧')
  add('广州大学城',-1550,690,25,'district',0,'小谷围')
  const seen=new Set()
  for(const [n,x,y,c,type] of info.places){
@@ -481,10 +530,12 @@ function groundIndex(x,y){
 }
 // The half-metre navigation cells are wider than a tread. Sample the
 // exported walking faces directly, including the smooth central ramps.
-const bridgeFloors=[],footRay=new T.Raycaster(V(),V(0,0,-1)),footHits=[]
-function bridgeHeight(x,y){
+const walkSurfaces=new Set(['relief/南天桥生活区梯脚','deck/一饭前阶','deck/B2台阶','deck/商铺外梯',
+ 'deck/E1北侧台阶','relief/音乐厅南阶','relief/A4 台地','relief/B3内庭平台','relief/B11露天剧场','relief/研究生宿舍北台地'])
+const floorMeshes=[],footRay=new T.Raycaster(V(),V(0,0,-1)),footHits=[]
+function surfaceHeight(x,y){
  footRay.ray.origin.set(x,y,cam.far)
- for(const mesh of bridgeFloors){
+ for(const mesh of floorMeshes){
   const box=mesh.geometry.boundingBox
   if(x<box.min.x||x>box.max.x||y<box.min.y||y>box.max.y)continue
   footHits.length=0
@@ -494,11 +545,12 @@ function bridgeHeight(x,y){
 }
 function groundZ(x,y){
  const i=groundIndex(x,y)
- if(i<0)return 0
- const floor=walking?bridgeHeight(x,y):undefined
- const z=floor??field[i]*.05
+ const base=siteLevel(x,y)
+ if(i<0)return base
+ const floor=walking?surfaceHeight(x,y):undefined
+ const z=floor??(base+field[i]*.05)
  // Walk on the deck when approaching from above or a ramp. Leave the street below open.
- if((field[i+1]===24||floor!==undefined) && (!walking||pos.z<z+.32))return 0
+ if((field[i+1]===24||floor!==undefined) && (!walking||pos.z<z+.32))return base
  return z
 }
 function freeSpace(x,y){
@@ -520,12 +572,14 @@ function eyeFloor(){
  if(walking)pos.z=h+1.72
  else pos.z=max(pos.z,h+.48)
 }
+let walkStartZ=0
 function flyMode(on){
+ $('#rise').hidden=!on
  walking=on
  $('#mode').textContent=on?'贴地步行':'自由飞行'
  $('#walk').setAttribute('aria-pressed',on)
 }
-const calcSpeed=()=>walking?3.45:clamp(2.55+max(pos.z,2)*.57,3.6,7200)
+const calcSpeed=()=>walking?3.45:clamp(2.55+max(altitude(),2)*.57,3.6,7200)
 function interrupt(){
  focusFlight=null
  invalidate()
@@ -536,7 +590,8 @@ function moveAlong(d){
  else pos.addScaledVector(forward,d)
  eyeFloor()
 }
-function go(eye,y,p,animate=true){
+function go(eye,y,p,animate=true,world=false){
+ if(!world)eye.z+=siteLevel(eye.x,eye.y)
  held.clear();flyMode(false)
  if(!animate){pos.copy(eye);yaw=y;pitch=p;roll=0;orient();invalidate();return}
  const shortest=q=>atan2(sin(q),cos(q))
@@ -545,7 +600,7 @@ function go(eye,y,p,animate=true){
 }
 function target(at,d,a,b){
  const v=V(sin(a)*cos(b),cos(a)*cos(b),sin(b))
- go(at.clone().addScaledVector(v,-d),a,b)
+ go(at.clone().addScaledVector(v,-d),a,b,true,true)
 }
 function home(animate=true){
  selected=null
@@ -562,18 +617,18 @@ function walk(){
  const ground=groundZ(pos.x,pos.y)
  let gaze=.018
  if(hypot(pos.x-320.3,pos.y+196.49)<2.5 && selected?.name==='南门'){
-  pos.set(311.5,-191.1,2.2);yaw=-1.022;gaze=.035
+  pos.set(311.5,-191.1,siteLevel(311.5,-191.1)+2.2);yaw=-1.022;gaze=.035
  }else if(pos.z>ground+18){
   const hit=intersect(.5,.5)
   const focus=hit&&hit.distanceTo(pos)<pos.z*3?hit:pos.clone()
   if(hypot(focus.x+292,focus.y-150)<45){
-   pos.set(-299.96,153.62,8);yaw=2.064;gaze=-.042
+   pos.set(-299.96,153.62,siteLevel(-299.96,153.62)+8);yaw=2.064;gaze=-.042
   }else if(hypot(focus.x+233,focus.y-517)<42){
-   pos.set(-233.2,517.02,8);yaw=-1.225;gaze=-.036
-  }else if((!selected&&pos.distanceTo(V(333,-353,284))<3)||hypot(focus.x+70,focus.y-39)<48){
-   pos.set(32,-24,4);yaw=-1.017;gaze=.112
+   pos.set(-233.2,517.02,siteLevel(-233.2,517.02)+8);yaw=-1.225;gaze=-.036
+  }else if((!selected&&pos.distanceTo(V(333,-353,284+siteLevel(333,-353)))<3)||hypot(focus.x+70,focus.y-39)<48){
+   pos.set(32,-24,siteLevel(32,-24)+4);yaw=-1.017;gaze=.112
   }else if(hypot(focus.x-305,focus.y+187)<45){
-   pos.set(312.8,-191.95,3);yaw=-1.022;gaze=.062
+   pos.set(312.8,-191.95,siteLevel(312.8,-191.95)+3);yaw=-1.022;gaze=.062
   }else if(focus.x<85&&focus.x>5&&focus.y>115&&focus.y<375){
    pos.x=1;pos.y=clamp(focus.y,135,342);yaw=0
   }else{
@@ -581,12 +636,19 @@ function walk(){
    if(hypot(pos.x-focus.x,pos.y-focus.y)>4)yaw=atan2(focus.x-pos.x,focus.y-pos.y)
   }
  }else if(!freeSpace(pos.x,pos.y))landNear(pos.clone())
- flyMode(true);pitch=gaze;roll=0;eyeFloor();message('步行模式 · 按 G 返回飞行')
+ flyMode(true);pitch=gaze;roll=0;eyeFloor();walkStartZ=pos.z;message('步行模式 · 按 G 返回飞行')
 }
 function intersect(u,v){
  const ray=new T.Raycaster()
  ray.setFromCamera({x:u*2-1,y:1-v*2},cam)
- return ray.ray.intersectPlane(plane,V())
+ plane.constant=0
+ const hit=ray.ray.intersectPlane(plane,V())
+ if(!hit)return null
+ for(let i=0;i<4;i++){
+  plane.constant=-siteLevel(hit.x,hit.y)
+  if(!ray.ray.intersectPlane(plane,hit))return null
+ }
+ return hit
 }
 function input(dt,now){
  let active=false
@@ -728,9 +790,9 @@ function streetPass(){
  const {rt,screen,eye,uniforms}=contact
  rt.setSize(w,h)
  uniforms.metric.value.set(w,h,cam.near,1-cam.near/cam.far)
- uniforms.lakePlane.value.set(right.z,vertical.z,-forward.z,pos.z+.181)
+ uniforms.lakePlane.value.set(right.z,vertical.z,-forward.z,pos.z-lakeLevel()+.181)
  uniforms.focal.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5])
- uniforms.amount.value=clamp((61-pos.z)/22,0,1)
+ uniforms.amount.value=clamp((61-altitude())/22,0,1)
  renderer.setRenderTarget(rt);renderer.render(scene,cam)
  renderer.setRenderTarget(null);renderer.render(screen,eye)
 }
@@ -759,7 +821,7 @@ function draw(){
  for(const obj of stands)obj.visible=inCity
  for(const obj of closeups)obj.visible=obj.geometry.boundingSphere.distanceToPoint(pos)<82
  getShadow()
- if(pos.z<61&&canvas.width*canvas.height<5100000&&renderer.capabilities.maxSamples>=2)streetPass()
+ if(altitude()<61&&canvas.width*canvas.height<5100000&&renderer.capabilities.maxSamples>=2)streetPass()
  else renderer.render(scene,cam)
  hud()
 }
@@ -826,7 +888,11 @@ function mini(){
 function hud(){
  const [lat,lon]=coords(pos)
  $('#pos').textContent=lat+'° N   '+lon+'° E'
- $('#alt').textContent=pos.z.toFixed(pos.z<30?1:0)+' m  ·  '+Math.round(asin(sin(pitch))/deg)+'°'
+ $('#alt').textContent=altitude().toFixed(altitude()<30?1:0)+' m  ·  '+Math.round(asin(sin(pitch))/deg)+'°'
+ if(walking){
+  const change=Math.round((pos.z-walkStartZ)*10)/10
+  $('#rise').textContent='较步行起点  '+(change>0?'+':'')+change.toFixed(1)+' m'
+ }
  $('#bearing svg').style.transform='rotate('+(-yaw)+'rad)'
  const a=intersect(.49,.5),b=intersect(.51,.5)
  $('#scale').hidden=!(a&&b&&a.distanceTo(pos)<14000)
@@ -860,6 +926,9 @@ function visit(t){
  if(t.name==='C10 宿舍'){go(V(-459,527,15),-1.571,.026);return}
  if(t.name==='交流中心 · 大学城中心酒店'){go(V(94,826,2.13),-2.1996,.254);return}
  if(t.name==='第一饭堂'){go(V(-364,193,6.3),.45334,-.02051);return}
+ if(t.name==='生活区环路 · 一饭段'){go(V(-376.4,219.5,1.85),-.46,-.035);return}
+ if(t.name==='教学区环路 · 东段'){go(V(230.6,94.3,1.85),-.49,.015);return}
+ if(t.name==='教学区环路 · 体育馆段'){go(V(-108.3,159.2,1.85),0,-.025);return}
  if(t.name==='C10 林荫路'){go(V(-514,557.92,1.93),1.571,.025);return}
  if(t.name==='A4 教学主楼'){go(V(15,318,30),-0.07827,-0.17415);return}
  if(t.name==='A4 内庭'){go(V(-3,397,62),0.08314,-0.88337);return}
@@ -919,7 +988,7 @@ function visit(t){
  if(t.name==='B13 医学院楼'){go(V(90,-256,57),-2.906,-.248);return}
  if(t.name==='B12'){go(V(182,-560,83),-.628,-.517);return}
  const d=t.rank===0?965:t.kind==='road'||t.kind==='district'?490:t.rank===6?170:240
- target(V(t.p.x,t.p.y,t.p.z*.55),d,t.rank===0?-.38:-.57,t.rank===0?-1.11:-.68)
+ target(V(t.p.x,t.p.y,t.p.z*.55+siteLevel(t.p.x,t.p.y)*.45),d,t.rank===0?-.38:-.57,t.rank===0?-1.11:-.68)
 }
 const pinSVG='<svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10A8 8 0 0 1 20 10Z"/><circle cx="12" cy="10" r="2.5"/></svg>'
 function search(){
@@ -930,6 +999,7 @@ function search(){
  if(digits){
   let [a,b]=digits.slice(1).map(Number);if(a>90)[a,b]=[b,a]
   const p=V((b-info.lon)*102485,(a-info.lat)*110745,0)
+  p.z=siteLevel(p.x,p.y)
   hits=max(abs(p.x),abs(p.y))<6600?[{name:'坐标位置',kind:'poi',rank:2,p}]:[]
  }else if(query){
   const score=t=>{const s=t.name.toLowerCase().replace(/\s/g,'');return s===query?0:s.startsWith(query)?1:s.includes(query)?2:3}
@@ -957,7 +1027,7 @@ function controls(){
  $('#mini').onclick=e=>{
   const b=$('#mini').getBoundingClientRect()
   const x=pos.x+((e.clientX-b.left)/b.width-.5)*miniSpan,y=pos.y-((e.clientY-b.top)-b.height/2)/b.width*miniSpan
-  selected=null;target(V(x,y,0),max(180,min(3800,pos.z*1.16)),yaw,-1.04)
+  selected=null;target(V(x,y,siteLevel(x,y)),max(180,min(3800,pos.z*1.16)),yaw,-1.04)
  }
  function lock(){
   if(document.pointerLockElement===canvas){document.exitPointerLock();return}
@@ -1008,7 +1078,7 @@ function controls(){
   }
   if(e.buttons===2||e.buttons===4||e.shiftKey){
    interrupt()
-   const a=clamp((pos.z+5)*1.56/innerHeight,.008,100)
+   const a=clamp((altitude()+5)*1.56/innerHeight,.008,100)
    pos.x-=a*(cos(yaw)*dx-sin(yaw)*dy);pos.y+=a*(sin(yaw)*dx+cos(yaw)*dy)
   }else look(dx,dy,e.pointerType==='touch'?.005:.0039)
  }
@@ -1059,7 +1129,7 @@ async function boot(){
  setup()
  info=window.PLACES||await(await fetch('places.json')).json()
  await groundMap()
- await Promise.all([loadTexture('land'),loadTexture('horizon'),loadMesh('region.gz',true),loadMesh('campus.gz',false)])
+ await Promise.all([loadTexture('land'),loadTexture('horizon'),loadMesh('campus.gz',false).then(()=>loadMesh('region.gz',true))])
  addGround();facades();controls();home(false)
  function inspect(){
   const v=location.hash.slice(1).split(',').map(Number)

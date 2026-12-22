@@ -4,6 +4,8 @@
 
 ## 校园漫游
 
+搜索 **坡度** 可跳转到生活区环路一饭段、教学区环路东段或体育馆段，按 G 贴地步行。左下角显示当前脚下相对本次步行起点的高差，包含台阶。生活区从一饭往二饭方向总体下坡，教学区东侧有一段先降后升。校道和楼基高差来自同批街景记录的相对高度估算，缺少现状竣工标高。[查看数据和误差范围](study/references.md#校道纵坡与建筑基底)
+
 搜索 **南天桥** 或 **北天桥** 可以俯看整座桥，按 G 进入桥面。要从地面上桥，可以搜索 **南天桥体育馆口、南天桥生活区口、北天桥网球场口、北天桥二饭口**。也可搜索 **南天桥推车坡** 或 **北天桥推车坡**。搜索 **南天桥桥下、北天桥桥下** 可以沿中环东路查看桥底。
 
 - **南天桥**　体育馆侧顺坡上桥。D4 一侧沿两段主梯下桥，中央是窄推车坡。梯脚可顺着铺地往生活区走，靠校道一侧另有三级短阶。[查看南桥近景和估算依据](study/references.md#南天桥两端)
@@ -55,6 +57,7 @@ python horizon.py
 python city.py
 python navigation.py
 python study/walkcheck.py
+python study/gradecheck.py
 python pack.py
 ```
 
@@ -70,6 +73,7 @@ python pack.py
 | `library.py`、`square.py`、`yunlake.py` | 图书馆前后楼、音乐厅连廊、中心广场及韵湖折桥和驳岸 |
 | `campus_views.py`、`roadside.py` | 教学区立面与内庭、B11 露天剧场、过街线及中轴绿篱 |
 | `bridges.py`、`bridgeheads.py` | 南北天桥、二饭门前广场、桥头铺地和过街坡口 |
+| `grades.py`、`source/road-levels.json` | 校道相对高程、楼基和道路之间的坡面、水平湖面 |
 | `navigation.py` | 生成步行高度和近地遮蔽数据 |
 | `web/` | 网页、Three.js、纹理、模型和搜索数据 |
 | `study/` | 桥面和台阶步行采样、键盘与触屏回归测试 |

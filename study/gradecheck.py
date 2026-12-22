@@ -1,0 +1,76 @@
+"""Check the delivered grade grid and the surfaces that use it, in metres."""
+
+import base64
+import gzip
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+from scipy.interpolate import RBFInterpolator
+
+sys.path.insert(0, ".")
+from grades import level, X0, Y0, NX, NY, STEP
+from terrain import roads, slip, water
+import shapely as sh
+
+# Internal reconstruction error only. Samples on the same run are correlated.
+rows = json.loads(Path("source/road-levels.json").read_text())
+pts = np.array([r[1:] for r in rows])
+influence = RBFInterpolator(pts[:, :2], np.eye(len(pts)), smoothing=150)(pts[:, :2])
+held_out = np.abs((influence @ pts[:, 2] - pts[:, 2]) / (1 - np.diag(influence)))
+print("Leave-one-out median, p90, max", np.percentile(held_out, [50, 90, 100]))
+
+stairs = {
+    "deck/一饭前阶": "block/第一饭堂",
+    "deck/商铺外梯": "block/生活区商铺",
+    "deck/B2台阶": "block/B2",
+    "deck/E1北侧台阶": "block/E1 研究生宿舍西栋",
+    "relief/音乐厅南阶": "block/音乐厅",
+    "relief/B3内庭平台": "block/B3",
+    "relief/B11露天剧场": "block/B11",
+}
+with gzip.open("web/campus.gz") as f:
+    meta = json.loads(f.read(int.from_bytes(f.read(4), "little")))
+    data = meta["grade"]
+    assert [data[k] for k in ["nx", "ny", "step", "x0", "y0"]] == [NX, NY, STEP, X0, Y0]
+    grid = np.frombuffer(base64.b64decode(data["cm"]), "<u2").reshape(NY, NX) * 0.01
+    floors = data["floors"]
+    assert set(floors) == {name for name, n, nf in meta["mesh"] if name.startswith("block/")}
+    for name, n, nf in meta["mesh"]:
+        v = np.frombuffer(f.read(n * 12), "<f4").reshape(-1, 3)
+        faces = np.frombuffer(f.read(nf * 16), "<u4").reshape(-1, 4)
+        if name in stairs:
+            gap = np.abs(level(grid, v[:, :2]) - floors[stairs.pop(name)]).max()
+            print(name, "base mismatch", round(gap, 3))
+            assert gap < 0.04
+        if name == "street":
+            # Long flat chords must not fly above a dip, or cut through a hill.
+            ids = faces[faces[:, 3] == meta["colors"].index("646e73"), :3]
+            tri = v[ids, :2]
+            z = level(grid, tri.reshape(-1, 2)).reshape(-1, 3)
+            error = np.abs(z.mean(axis=1) - level(grid, tri.mean(axis=1)))
+            print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
+            assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
+assert not stairs
+assert floors["block/C8 宿舍"] > floors["block/C10 宿舍"] > floors["block/C17 宿舍"]
+assert floors["block/第一饭堂"] > floors["block/第二饭堂"] + 4
+for lake in water.geoms:
+    if lake.area > 10:
+        assert np.ptp(level(grid, sh.get_coordinates(lake))) < 0.001
+for i, (line, _) in enumerate([*roads, (slip, 9)]):
+    xy = sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length, 0.5)))
+    grade = np.abs(np.diff(level(grid, xy))) / 0.5
+    assert max(grade) < 0.1, (i, xy[grade.argmax()], max(grade))
+print(len(roads) + 1, "road centrelines checked")
+station = {r[0][16:23]: z for r, z in zip(rows, level(grid, pts[:, :2]))}
+for start, end, delta in [
+    ("1522355", "1523045", -1.86),
+    ("1523045", "1523486", -3.06),
+    ("1325026", "1325326", -1.47),
+    ("1325326", "1325556", 2.74),
+    ("1349499", "1348531", -2.69),
+]:
+    change = station[end] - station[start]
+    print(start, end, round(change, 2))
+    assert abs(change - delta) < 0.25

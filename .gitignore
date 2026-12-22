@@ -44,6 +44,7 @@
 !/study/
 /study/*
 !/study/walkcheck.py
+!/study/gradecheck.py
 !/study/stair_edges.py
 !/study/flight.cjs
 !/study/touch.cjs
