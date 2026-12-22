@@ -21,7 +21,7 @@ def source_road():
     from bridgeheads import kerb_cuts
 
     bridgeAxes = bridge_axes()
-    from residence_site import ROUTE, passage
+    from residence_site import CLEAR, ROUTE, graded_surface, passage
 
     passage()
     drops = kerb_cuts().union(ROUTE)
@@ -31,12 +31,13 @@ def source_road():
     m = Mesh("street")
     # Surface layering at the city boundary. No vertical skirt or slab.
     m.skin(rim.difference(water), -0.058, "cbc8b8")
-    m.skin(landscape, 0.012, "7ca760")
+    m.skin(landscape.difference(ROUTE), 0.012, "7ca760")
     m.skin(water, -0.181, "318697")
     m.skin(water.buffer(0.44).difference(water), 0.17, "c6bbb0", -0.23, "9b9485")
     m.skin(border.difference(drive).difference(drops), 0.13, "c4c0af", -0.11)
     m.skin(drive.buffer(0.22).difference(drive).difference(drops), 0.153, chalk, 0.116)
-    m.skin(drive, -0.012, "646e73")
+    m.skin(drive.difference(CLEAR), -0.012, "646e73")
+    graded_surface(m, drive.intersection(CLEAR), -0.012, "646e73")
     m.skin(line(promenade, 5.27), 0.134, "b3886b", -0.09)
     for side in (-2.4, 2.4):
         m.skin(line(promenade.offset_curve(side), 0.19), 0.161, sand)

@@ -276,6 +276,24 @@ def courts():
         net.cuboid(x, y, 0.98, 6.22, 0.016, 0.77, "7194ad", a)
         B(0, 0, 1.74, 6.28, 0.038, 0.049, white)
 
+    # Low planting along both curved approaches. Use the breaks in the
+    # drawn strips beside each court so paths into the courts stay open.
+    for index in [56741, *range(56750, 56775, 4), *range(56778, 56807, 4)]:
+        near = points(index)
+        far = points(index + (4 if index == 56741 else 3))
+        bed = P([*near, *reversed(far)])
+        m.skin(bed.segmentize(0.8), 0.31, "605e42", 0.12)
+        m.skin(bed.buffer(-0.045).segmentize(0.8), 0.89, "678142", 0.29, "425e30")
+        ground_keep.append(bed)
+
+    # Narrow planted margins on the court sides of the through path.
+    for index, side in [(56738, -1), (56748, 1)]:
+        edge = L(points(index))
+        strip = edge.buffer(1.5 * side, single_sided=True).difference(border)
+        m.skin(strip.segmentize(0.8), 0.125, "788f51", -0.06)
+        m.skin(strip.buffer(-0.34).segmentize(0.8), 0.62, "668047", 0.1, "496535")
+        ground_keep.append(strip)
+
     tags["西三门羽毛球场"] = [-555.62, 401.95, 1.7]
     for x in (-566.2, -545.05):
         for y in (393.9, 401.95, 410):

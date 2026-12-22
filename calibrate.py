@@ -81,38 +81,35 @@ def align(roads):
     adopt(14, [snap(1, (-649.8, 557.9)), (-642, 557.9), (-361, 557.9), snap(7, (-353, 557.9))])
     reset(22, 0, 14)
     reset(32, 0, 14)
-    # North/south branches of the court loop. Keep through routes connected.
+    # Court loop. Preserve both reverse curves through the paved crossing.
+    # ROAD2 49379 contains the inner edges of the two straight sections.
+    ring = points(49379)
+    north_width = points(49292)[0][1] - ring[5][1]
+    south_width = ring[4][1] - points(49294)[0][1]
+    fork = (points(49390)[0][0], points(49262)[0][1])
     adopt(
         19,
         [
-            snap(1, (-641.1, 401.9)),
-            (-595.4, 401.9),
-            (-589.4, 401.9),
-            (-589.4, 415.1),
-            (-588.5, 418.6),
-            (-585.9, 421.2),
-            (-582.4, 422.1),
-            (-527, 422.1),
-            (-523.2, 421.2),
-            (-519, 415.6),
-            (-515.9, 414.5),
-            snap(7, (-417.9, 414.5)),
+            snap(1, points(49262)[1]),
+            points(49262)[0],
+            fork,
+            *reversed(points(49391)),
+            *reversed(points(49393)),
+            *points(49394)[1:],
+            snap(7, points(49387)[1]),
         ],
+        north_width,
     )
     adopt(
         20,
         [
-            (-589.4, 401.9),
-            (-589.4, 388.8),
-            (-588.5, 385.3),
-            (-585.9, 382.7),
-            (-582.4, 381.8),
-            (-527, 381.8),
-            (-523.2, 382.7),
-            (-519, 388.3),
-            (-515.9, 389.4),
-            snap(7, (-420.5, 389.4)),
+            fork,
+            *points(49392),
+            *points(49396),
+            *points(49397)[-2::-1],
+            snap(7, points(49395)[1]),
         ],
+        south_width,
     )
     adopt(35, [snap(13, (-524.4, 239.9)), (-524.4, 180.7)], 10)
     adopt(36, [(-556, 180.7), (-430, 180.7), snap(21, (-405, 181))], 4)

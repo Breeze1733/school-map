@@ -11,7 +11,7 @@ from scipy.ndimage import zoom, gaussian_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 from entrances import entries
-from residence_site import STAIR_BASE, DOOR
+from residence_site import STAIR_BASE, DOOR, CLEAR
 from shapely import Polygon, union_all
 from shapely.ops import nearest_points
 
@@ -89,7 +89,12 @@ def approach_level(road, shape, axes):
 
 def build_levels(meshes):
     road = road_field(json.loads(Path("source/road-levels.json").read_text()))
-    road = road_profiles(road)
+    # Preserve the continuous field through the two passages. Otherwise
+    # the C8 landing and the level court pads tug the two edges apart.
+    corridor = np.zeros_like(road, "uint8")
+    paint(corridor, CLEAR.buffer(STEP / 2), 1)
+    smooth = cv2.GaussianBlur(corridor.astype("f"), (5, 5), 0.9)
+    road += (road_profiles(road) - road) * (1 - smooth)
     street_samples = cKDTree(
         np.vstack([sh.get_coordinates(line.segmentize(2)) for line, _ in [*roads, (slip, 9)]])
     )
@@ -224,7 +229,8 @@ def build_levels(meshes):
         lakes.append([*lake.centroid.coords[0], z])
     # Relax just the difference from the road field. The carriageways are
     # Dirichlet boundaries, so a nearby level floor cannot pull a road up.
-    keep = (axes > 0) | (pads >= 0)
+    pads[corridor > 0] = -1
+    keep = (axes > 0) | (pads >= 0) | (corridor > 0)
     delta = np.where(pads >= 0, pads - road, 0)
     blend = delta.copy()
     for _ in range(55):

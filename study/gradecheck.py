@@ -12,7 +12,7 @@ from scipy.interpolate import RBFInterpolator
 sys.path.insert(0, ".")
 from grades import level, X0, Y0, NX, NY, STEP
 from terrain import roads, slip, water, drive
-from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR
+from residence_site import CLEAR, ROUTE, PORTAL_Y, PAVING, DOOR, RETURNS, CENTRES, EDGES, SOUTH, NORTH
 from entrances import entries, CURB
 import shapely as sh
 
@@ -61,7 +61,9 @@ with gzip.open("web/campus.gz") as f:
                 z = z + v[:, 2]
                 indices = faces[:, :3]
                 tri = v[indices, :2]
-                bounds = np.array(ROUTE.bounds)
+                # The paving shifts west between C8 and C9. Use only the
+                # local return lines to test the opening in each building.
+                bounds = np.array(sh.Polygon([*RETURNS[number][0], *reversed(RETURNS[number][1])]).bounds)
                 near = np.all(tri.max(axis=1) > bounds[:2], axis=1) & np.all(
                     tri.min(axis=1) < bounds[2:], axis=1
                 )
@@ -79,6 +81,10 @@ with gzip.open("web/campus.gz") as f:
                 clearance = z[indices[near]].min() - ground.max() - PAVING - 0.02
                 assert clearance > 2.65, (name, clearance)
                 y = PORTAL_Y[number]
+                faces_y = [y - 10.09 / 2, y + 10.09 / 2]
+                passage_z = level(grid, np.column_stack(([CENTRES[number]] * 2, faces_y))) + PAVING
+                print(name, "model south/north paving", passage_z.round(3), "delta", np.diff(passage_z)[0])
+                assert abs(np.diff(passage_z)[0]) / np.ptp(faces_y) < 0.06
                 ends = level(grid, np.array([[-595, y], [-444, y]]))
                 assert ends[1] - ends[0] > 1.5
                 print(name, "clearance above paving", round(clearance, 2), "west/east ground", ends)
@@ -90,12 +96,25 @@ with gzip.open("web/campus.gz") as f:
             route_found = True
             tri = v[faces[:, :3]]
             # The lanes supply the surface where the two curved roads cross.
-            top = tri[tri[:, :, 2].min(1) > -0.02, :, :2]
+            # Include both low ends where paving meets the ground, but
+            # exclude the skirt and underside of the mesh.
+            top = tri[tri[:, :, 2].min(1) > -0.06, :, :2]
             surface = sh.union_all(sh.polygons(top), grid_size=0.0001)
             assert ROUTE.difference(drive).difference(surface).area < 0.01
             assert surface.intersection(drive).area < 0.01
             edge = sh.distance(sh.points(v[:, :2]), drive.boundary) < 0.002
-            assert edge.any() and v[edge, 2].max() < 0.002
+            lip = edge & (v[:, 2] > -0.06)
+            assert lip.any() and np.max(abs(v[lip, 2] + 0.012)) < 0.002
+            # Check across the whole strip. A level stair pad used to
+            # impose a steep crossfall along the west edge of C8.
+            ys = np.arange(SOUTH, NORTH, 0.25)
+            sides = [np.interp(ys, *np.asarray(e.coords).T[::-1]) for e in EDGES]
+            xs = np.linspace(*sides, 15)
+            z = level(grid, np.column_stack((xs.ravel(), np.tile(ys, len(xs))))).reshape(xs.shape)
+            cross = np.max(abs(np.diff(z, axis=0) / np.diff(xs, axis=0)))
+            along = np.max(abs(np.diff(z, axis=1))) / 0.25
+            print("Passage terrain, max transverse and longitudinal grades", cross, along)
+            assert max(cross, along) < 0.06
         if name in expected:
             e = expected.pop(name)
             datum = data["thresholds"][name]
@@ -127,6 +146,14 @@ with gzip.open("web/campus.gz") as f:
             tri = v[ids, :2]
             z = level(grid, tri.reshape(-1, 2)).reshape(-1, 3)
             error = np.abs(z.mean(axis=1) - level(grid, tri.mean(axis=1)))
+            # Neither curved crossing can have a missing patch, even when
+            # the corresponding part of the paving has been cut away.
+            lo, hi = np.asarray(ROUTE.bounds).reshape(2, 2)
+            nearby = (tri.max(axis=1) > lo).all(axis=1) & (tri.min(axis=1) < hi).all(axis=1)
+            asphalt = sh.union_all(sh.polygons(tri[nearby]), grid_size=0.0001)
+            crossings = ROUTE.intersection(drive)
+            assert len(sh.get_parts(crossings)) == 2
+            assert crossings.difference(asphalt).area < 0.01
             print("Asphalt facets, p99 and max vertical error", len(ids), np.percentile(error, [99, 100]))
             assert np.percentile(error, 99) < 0.012 and error.max() < 0.05
 assert not stairs and not expected and route_found
@@ -139,9 +166,16 @@ for i, (line, _) in enumerate([*roads, (slip, 9)]):
     xy = sh.get_coordinates(sh.line_interpolate_point(line, np.arange(0, line.length, 0.5)))
     grade = np.abs(np.diff(level(grid, xy))) / 0.5
     assert max(grade) < 0.1, (i, xy[grade.argmax()], max(grade))
+    if i in (19, 20):
+        ends = [line.intersection(sh.LineString([(x, 375), (x, 426)])) for x in (-516, -425)]
+        rise = np.diff(level(grid, sh.get_coordinates(ends)))[0]
+        print("Court lane", i, "model eastward rise over 91 m", round(rise, 3))
+        assert 0 < rise < 91 * 0.06
 print(len(roads) + 1, "road centrelines checked")
 station = {r[0][16:23]: z for r, z in zip(rows, level(grid, pts[:, :2]))}
 for start, end, delta in [
+    ("1523031", "1523270", -1.79),
+    ("1210416", "1210545", -3.04),
     ("1522355", "1523045", -1.86),
     ("1523045", "1523486", -3.06),
     ("1325026", "1325326", -1.47),
