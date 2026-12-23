@@ -6,6 +6,7 @@ r = random.Random(23048)
 
 def plantings(plant, trees):
     from wings import court_plants
+    from dorm_courts import roadside_tree, plant_verges
 
     for tree in court_plants:
         plant(*tree)
@@ -81,6 +82,8 @@ def plantings(plant, trees):
     sh.prepare(approaches)
     # Setbacks and spacing by road, seeded so additional layers don't shuffle existing trees.
     count = []
+    kerbs = drive.buffer(0.24)
+    sh.prepare(kerbs)
     for i, (g, w) in enumerate(roads):
         n = 0
         if i in [24, 25, 26]:
@@ -121,6 +124,9 @@ def plantings(plant, trees):
                 if approaches.contains(Point(x, y)) or not sow(x, y, 0.138, radius, tree):
                     continue
                 n += 1
+                if roadside_tree(x, y):
+                    # Court hedges and tree wells share a single cutout.
+                    continue
                 if i == 14:
                     B = m.frame(x, y, angle)
                     B(0, 0, 0.121, 1.26, 1.22, 0.055, "79654d")
@@ -137,10 +143,16 @@ def plantings(plant, trees):
                         )
                 elif i > 4 or rim.contains(v):
                     B = m.frame(x, y, angle)
-                    B(0, 0, 0.121, 1.85, 1.64, 0.047, "9c9686")
-                    B(0, 0, 0.168, 1.62, 1.4, 0.013, "746348")
+                    # A safe trunk centre does not guarantee clearance at
+                    # the corners on a bend. Fit all layers to the same rim.
+                    scale = 1.0
+                    while kerbs.intersects(rect(x, y, 1.85 * scale, 1.64 * scale, angle)):
+                        scale -= 0.05
+                        assert scale > 0.5, (x, y)
+                    B(0, 0, 0.121, 1.85 * scale, 1.64 * scale, 0.047, "9c9686")
+                    B(0, 0, 0.168, 1.62 * scale, 1.4 * scale, 0.013, "746348")
                     if i in [6, 8, 10, 11, 13, 14, 15, 21]:
-                        B(0, 0, 0.18, 1.46, 1.22, 0.176, "627e34")
+                        B(0, 0, 0.18, 1.46 * scale, 1.22 * scale, 0.176, "627e34")
         if i == 14:
             # The shelter sits behind the trunks in commons63. Fit them in the strip between it and the kerb.
             for j, x in enumerate([-490, -481.3, -472.05, -462.7, -454.8]):
@@ -168,6 +180,7 @@ def plantings(plant, trees):
                 m.skin(bed, 0.167, "79654d", 0.13)
                 m.skin(bed.difference(bed.buffer(-0.081)), 0.187, "b8ae9d", 0.16)
         count.append(n)
+    plant_verges(m, trees)
     if Path("study").is_dir():
         Path("study/tree-lines.json").write_text(json.dumps(count))
     # Trimmed, layered edge planting on selected park and residential verges.
@@ -197,30 +210,35 @@ def palms():
         h = r.uniform(8.72, 11.52)
         s = (-1) ** n
         ground_keep.append(disk(x, y, 2.83))
-        m.beam((x, y, 0.05), (x, y, h - 0.83), 0.245, 0.167, "756455", 9)
-        for z in np.arange(0.43, h - 0.88, 0.37):
-            m.beam((x, y, z), (x, y, z + 0.092), 0.255 - 0.069 * z / h, 0.24 - 0.069 * z / h, "968671", 9)
-        m.beam((x, y, h - 0.91), (x, y, h), 0.26, 0.23, "72782b")
-        for j in range(18):
-            a = j * 2.399 + s * 0.43
-            length = r.uniform(3.35, 4.71) * (1 - 0.032 * j)
+        palm(m, x, y, h, s, r)
 
-            def pt(t, d=0, lift=0):
-                u, v = xy(length * t, d, a)
-                return x + u, y + v, h + length * (t * (0.56 + j * 0.065) - 1.12 * t * t) + lift
 
-            m.pipe([pt(t) for t in np.linspace(0, 1, 9)], 0.046, "64752d", 4)
-            for k in range(1, 21):
-                t = k * 0.046
-                w = 0.51 * sin(t * pi) ** 0.62
-                for l in [-1, 1]:
-                    m.quad(
-                        pt(t),
-                        pt(t + 0.02),
-                        pt(t + 0.14, l * w, -w * 0.73),
-                        pt(t + 0.128, l * w, -w * 0.88),
-                        r.choice(["4b6b28", "6a8a31", "40642f", "7d953e"]),
-                    )
+def palm(m, x, y, h, s, rng, base=0, scale=1):
+    """Ringed trunk and drooping fronds. Heights are local to the mesh."""
+    m.beam((x, y, base + 0.05), (x, y, h - 0.83), 0.245, 0.167, "756455", 9)
+    for z in np.arange(base + 0.43, h - 0.88, 0.37):
+        m.beam((x, y, z), (x, y, z + 0.092), 0.255 - 0.069 * z / h, 0.24 - 0.069 * z / h, "968671", 9)
+    m.beam((x, y, h - 0.91), (x, y, h), 0.26, 0.23, "72782b")
+    for j in range(18):
+        a = j * 2.399 + s * 0.43
+        length = rng.uniform(3.35, 4.71) * scale * (1 - 0.032 * j)
+
+        def pt(t, d=0, lift=0):
+            u, v = xy(length * t, d, a)
+            return x + u, y + v, h + length * (t * (0.56 + j * 0.065) - 1.12 * t * t) + lift
+
+        m.pipe([pt(t) for t in np.linspace(0, 1, 9)], 0.046, "64752d", 4)
+        for k in range(1, 21):
+            t = k * 0.046
+            w = 0.51 * sin(t * pi) ** 0.62
+            for l in [-1, 1]:
+                m.quad(
+                    pt(t),
+                    pt(t + 0.02),
+                    pt(t + 0.14, l * w, -w * 0.73),
+                    pt(t + 0.128, l * w, -w * 0.88),
+                    rng.choice(["4b6b28", "6a8a31", "40642f", "7d953e"]),
+                )
 
 
 def shrubbery():

@@ -30,7 +30,11 @@ class Entry:
             return box(-98.6, self.y - 16.6, -89.45, self.y + 16.6)
         if self.key == "体育馆":
             return box(-123, 247.4, -115.8, 286)
-        return box(-121, 357.9, -115.8, 384.4)
+        # Match the street-side pavers at the lower landing of the pool ramp.
+        apron = box(-121, 357.9, -115.8, 384.4).union(box(-117.37, 374.25, -111.94, 376.32))
+        # Retain the northern shoulder against the platform, avoiding a
+        # steep interpolated mound beside the lowest treads.
+        return apron.union(box(-121, 384, -115.8, 388)).union(box(-116, 384, -112, 386))
 
 
 # Sheet lines 34521–34612, 43628–43633, 45594–45606 and 48412–48420.
@@ -45,12 +49,16 @@ entries = [
         15.14,
         -117.37,
         -122.99,
-        -158,
+        -126.71,
         12,
         0.14,
-        shape(63789).buffer(3).union(box(-165, 192, -123, 292)),
+        shape(63789).buffer(5).union(box(-165, 192, -123, 292)),
     ),
-    Entry("游泳场配楼", 380.16, 7.68, -117.37, -120.93, -122.4, 12, 0.14, box(-217, 324, -122, 389)),
+    # The seven seating rows extend beyond the pool deck into the western bank.
+    Entry(
+        "游泳场配楼", 380.16, 7.68, -117.37, -120.93, -126.45, 12, 0.14,
+        box(-217, 324, -122, 389).union(box(-224, 324, -216, 378)),
+    ),
 ]
 PAVING = "bdbab2"
 STONE = "867261"
@@ -68,14 +76,17 @@ def strip(m, a, b, w, top, side, bottom=-0.12, rails=()):
     for p, q in zip(corners, corners[1:] + corners[:1]):
         m.quad((*p[:2], bottom), (*q[:2], bottom), q, p, side)
     for s in rails:
+        handrail(m, (x + s * u, y + s * v, z), (X + s * u, Y + s * v, Z))
 
-        def pt(t, h):
-            return (x + (X - x) * t + s * u, y + (Y - y) * t + s * v, z + (Z - z) * t + h)
 
-        for h in (0.23, 0.45, 0.67, 0.91):
-            m.beam(pt(0, h), pt(1, h), 0.032, 0.032, METAL)
-        for t in np.linspace(0, 1, ceil(hypot(X - x, Y - y) / 1.65) + 1):
-            m.beam(pt(t, 0), pt(t, 0.93), 0.037, 0.037, METAL)
+def handrail(m, a, b):
+    x, y, z = a
+    X, Y, Z = b
+    for h in (0.23, 0.45, 0.67, 0.91):
+        m.beam((x, y, z + h), (X, Y, Z + h), 0.032, 0.032, METAL)
+    for t in np.linspace(0, 1, ceil(hypot(X - x, Y - y) / 1.65) + 1):
+        u, v, h = mix(a, b, t)
+        m.beam((u, v, h), (u, v, h + 0.93), 0.037, 0.037, METAL)
 
 
 def west_entrance(m, e):
@@ -154,19 +165,92 @@ def west_entrance(m, e):
 def sports_access(m, e):
     high = CURB + e.rise
     if e.key == "体育馆":
+        # Continue the stair apron under the ramp mouth. The bare site
+        # layer here lies below the sidewalk and left a step at the toe.
+        north = e.y + e.width / 2
+        east = e.foot
+        approach = P([
+            (-120.13, north), (east, north), (east, north + 0.8), (-111.94, north + 0.8),
+            (-111.94, 285.95), (east, 285.95), (east, 269.32), (-120.13, 269.32),
+        ])
+        m.skin(approach, CURB, "c5c2b9", -0.14)
         mid = CURB + e.rise / 2
-        strip(m, (-118.75, 269.32, CURB), (-118.75, 283.31, mid), 2.76, PAVING, STONE, rails=(-1, 1))
+        strip(m, (-118.75, 269.32, CURB), (-118.75, 283.31, mid), 2.76, PAVING, STONE, rails=(-0.95, 0.95))
         m.cuboid(-120.18, 284.63, -0.12, 5.62, 2.64, mid + 0.12, PAVING)
-        strip(m, (-121.56, 283.31, mid), (-121.56, 266.8, high), 2.86, PAVING, STONE, rails=(-1, 1))
+        strip(m, (-121.56, 283.31, mid), (-121.56, 266.8, high), 2.86, PAVING, STONE, rails=(-0.95, 0.95))
         m.cuboid(-121.56, 264.735, -0.12, 2.86, 4.13, high + 0.12, PAVING)
         m.cuboid(-124.85, 264.735, -0.12, 3.72, 4.13, high + 0.12, PAVING)
+        # Complete the outside of the turn, leaving the centre open.
+        left, right = -121.56 - 1.43 * 0.95, -118.75 + 1.38 * 0.95
+        for x in (left, right):
+            handrail(m, (x, 283.31, mid), (x, 285.88, mid))
+        handrail(m, (left, 285.88, mid), (right, 285.88, mid))
+        handrail(m, (-120.2, 266.8, high), (-120.2, 262.67, high))
+        handrail(m, (-120.2, 262.67, high), (e.head, 262.67, high))
+        # Keep the planted strip below the paving and the descending handrail.
+        # The local grade drops steeply between the two terraces.
+        def bank(x, y):
+            t = (x - e.back) / (e.head - e.back)
+            return high - 0.065 - t * (high - mid) * (y - 266.8) / (283.31 - 266.8)
+
+        for j in range(16):
+            y = 266.8 + j
+            m.skin(box(e.back, y, e.head, y + 1), bank, "789442", -0.08, "837e68")
     else:
-        strip(m, (-119.15, 358, CURB), (-119.15, 374.5, high), 3.56, PAVING, STONE, rails=(-1, 1))
-        m.cuboid(-119.75, 375.41, -0.12, 4.76, 1.82, high + 0.12, PAVING)
-        m.cuboid(-121.97, e.y, high, 0.24, 4.86, 2.85, "29444e")
-        m.cuboid(-121.64, e.y, high + 2.85, 1.32, 5.12, 0.21, "d2c7b7")
-        for t in range(-2, 3):
-            m.cuboid(-121.81, e.y + t, high, 0.1, 0.069, 2.85, METAL)
+        pool_access(m, e)
+
+
+def pool_access(m, e):
+    # 48428–38: south turn, two lanes and a divider stopping at the turn.
+    # The heights, direction of travel and link across the top are inferred.
+    turn, mouth = 359.92, 374.25
+    mid, high = CURB + e.rise / 2, CURB + e.rise
+    split = -119.15
+    east, west = (e.foot + split) / 2, (split + e.head) / 2
+    strip(m, (east, mouth, CURB), (east, turn, mid), e.foot - split, PAVING, STONE, rails=(-0.92, 0.92))
+    strip(m, (west, turn, mid), (west, mouth, high), split - e.head, PAVING, STONE, rails=(-0.92, 0.92))
+    m.skin(box(e.head, 358.085, e.foot, turn), mid, PAVING, -0.12, STONE)
+    for x in (e.head + 0.07, e.foot - 0.07):
+        handrail(m, (x, turn, mid), (x, 358.155, mid))
+    handrail(m, (e.head + 0.07, 358.155, mid), (e.foot - 0.07, 358.155, mid))
+    # The upper run must turn west before meeting the top of the stair.
+    # Keep the bottom landing on the road side of the divider instead.
+    south = e.y - e.width / 2
+    m.skin(box(-123.2, mouth, split, south), high, PAVING, -0.12, STONE)
+    m.skin(box(split, mouth, e.foot, south), CURB, "c5c2b9", -0.14)
+    m.skin(box(e.foot, mouth, -111.94, south - 0.8), CURB, "c5c2b9", -0.14)
+    handrail(m, (split - 0.07, mouth, high), (split - 0.07, south - 0.07, high))
+    handrail(m, (split - 0.07, south - 0.07, high), (e.head, south - 0.07, high))
+    # Hold the planted wedge against the curved wall. Its outer curb
+    # follows the ascending rail without standing on the ramp surface.
+    bank = box(e.back, 358.085, e.head, mouth).union(box(e.back, mouth, -123.2, south))
+    bank = bank.difference(chain(63752, 63757))
+    m.skin(bank, e.rise + 0.022, "719352", -0.12, STONE)
+    m.skin(bank.difference(bank.buffer(-0.14, join_style=2)), e.rise + 0.08, "b3b2af", e.rise)
+    # A narrow raised grass strip separates the retaining wall from the
+    # brick forecourt in the street images. The east edge follows the street.
+    verge = box(e.foot, 358.085, -116.32, mouth)
+    m.skin(verge, CURB + 0.045, "719352", -0.12, STONE)
+    m.skin(verge.difference(verge.buffer(-0.1, join_style=2)), CURB + 0.09, "b3b2af", CURB)
+    court = Mesh("site/泳池前坪")
+    for y in range(358, 375, 2):
+        court.skin(box(-116.32, max(358.085, y), -111.94, min(mouth, y + 2)), CURB, "ad9580", -0.09)
+    # Low stone cheeks either side of the main flight.
+    north = e.y + e.width / 2
+    for y in (south - 0.09, north + 0.09):
+        strip(m, (e.foot, y, CURB + 0.23), (e.head, y, high + 0.12), 0.18, "c9beb0", STONE)
+    # Step the north verge in two levels against the landing. The grass
+    # beside the stairs is visible from the street, its extent is inferred.
+    seat = box(-126.43, north, e.head, 388.24)
+    toe = box(e.head, north + 0.18, e.foot, 388.24)
+    for footprint, z in ((seat, high), (toe, CURB)):
+        lawn = footprint.buffer(-0.16, join_style=2)
+        m.skin(footprint.difference(lawn), z + 0.15, "c9beb0", -0.12, STONE)
+        m.skin(lawn, z + 0.095, "719352", -0.12)
+    # Use short panels at the north end to follow the fall towards tennis.
+    for x in range(-118, -112, 2):
+        for a, b in ((384.8, 386), (386, 388), (388, 388.24)):
+            court.skin(box(max(x, e.foot), a, x + 2, b), CURB, "ad9580", -0.12)
 
 
 def build_entries():
@@ -174,7 +258,9 @@ def build_entries():
         # The paving in front of the stairs interrupts the regular tree row.
         edge = -100.3 if e.key.startswith("A") else -109.8
         ground_keep.append(rect((edge + e.foot) / 2, e.y, abs(edge - e.foot), e.width + 1.8))
-        ground_keep.append(e.apron.union(rect((e.foot + e.back) / 2, e.y, abs(e.back - e.foot), e.width)))
+        # Preserve the clear approach through the gym forecourt, beyond the landing.
+        clear = -158 if e.key == "体育馆" else e.back
+        ground_keep.append(e.apron.union(rect((e.foot + clear) / 2, e.y, abs(clear - e.foot), e.width)))
         m = Mesh(e.layer)
         high = CURB + e.rise
         run = (e.head - e.foot) / e.count

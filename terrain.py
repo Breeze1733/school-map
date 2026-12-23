@@ -133,15 +133,30 @@ loop = roads[6][0]
 slip = curve([snap(roads[8][0], (105, 638)), (116, 619), (127, 608), (140, 599), snap(loop, (152, 591))], 3)
 
 
+# R33 flares into the south plaza. Its two returns end on the
+# same transverse edge. A round buffer cap cut a notch in the paving.
+gym_y = roads[33][0].coords[0][1]
+gym_approach = P([
+    (points(62074)[0][0], gym_y), *points(62076), *points(62083),
+    (points(62082)[0][0], gym_y),
+])
+
+
 def roadway(margin):
     strips = [g.buffer(w / 2 + margin, quad_segs=5) for g, w in roads]
+    strips[33] = gym_approach.buffer(margin)
+    if margin:
+        # Gym south walk, edges 62050–52 and 62079. Use the ~3 m
+        # setback along R09, ending inside the intersecting streets.
+        axis, width = roads[9]
+        strips[9] = axis.buffer(width / 2 + 3, quad_segs=5)
     strips.append(slip.buffer(4.5 + margin))
     strips[26] = roads[26][0].buffer(17.5 + margin, cap_style="flat")
     strips.append(axial(box(366.2, -26.4, 375, 25.8)).buffer(margin))
     return join(strips).buffer(4.9, quad_segs=4).buffer(-4.9, quad_segs=4).simplify(0.085)
 
 
-drive = roadway(0)
+drive = roadway(0).union(gym_approach)  # Retain both narrow tips after filleting the junctions.
 border = roadway(2.58)
 lawns = sh.from_wkb(Path("source/lawns.wkb").read_bytes())
 

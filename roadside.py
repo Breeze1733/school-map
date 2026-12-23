@@ -9,12 +9,10 @@ crossings = [
     (6, (-105, 382), 4.3),
     (6, (324, -96), 4.3),
     (6, (282, -165), 5.7),
-    (6, (255, -207), 4.3),
-    (6, (223, 110), 4.3),
-    (7, (-421, 409), 4.3),
+    # Estimated station, clear of the rounded corner on both sides.
+    (6, (254, -210), 4.3),
     (7, (-406, 287), 4.3),
     (9, (-122, 117), 4.3),
-    (9, (-186, 120), 4.3),
     # Long bars align with the glazed lobby and the pavement in the run photos.
     (6, xy(326.56, 126.8, A), 5.1),
 ]
@@ -74,7 +72,11 @@ def pavements():
     tags["体育馆东侧绿坡"] = [-122, 240, 1.5]
     m = Mesh("street/校园路侧铺装")
     fixed = join([*blocks, *ground_keep, water, disk(0, 0, 68), axial(box(66, -32, 322, 32))])
-    limit = border.difference(drive.buffer(0.22)).difference(fixed)
+    from dorm_courts import LANE, walks
+
+    # Stop paving joints at the sloping approaches without changing
+    # the exclusions used for the seeded trees along these streets.
+    limit = border.difference(drive.buffer(0.22)).difference(fixed).difference(join(walks(LANE)))
     # Work from offset centre lines so the seams turn with the road.
     seams = []
     for i, (g, w) in enumerate(roads):

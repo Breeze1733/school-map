@@ -442,56 +442,34 @@ def towers():
             for dx in (-1.34, 1.34):
                 B(dx, -1.93, 0.97 + 3.14 * j, 1.03, 0.2, 1.73, "345969")
                 B(dx, -2.046, 2.21 + 3.14 * j, 1.12, 0.085, 0.089, metal)
-        # Vertical return windows wrap the pale service core on the east elevation.
-        B = m.frame(X + 1.9, Y - 9.24, pi / 2)
-        for u in (-5.33, 5.33):
-            B(u, -0.058, 0.26, 1.48, 0.13, 34.01, "304957")
-            for j in range(11):
-                B(u, -0.172, 0.21 + 3.14 * j, 1.56, 0.18, 0.35, "b9c0c2")
-                B(u, -0.195, 2.57 + 3.14 * j, 1.55, 0.105, 0.062, metal)
-            B(u, -0.188, 0.23, 0.061, 0.115, 34.08, metal)
-        for u in (-6.45, -4.27, 4.27, 6.45):
-            B(u, -0.066, 0.17, 0.26, 0.271, 34.71, "d0cfc4")
 
 
-def public_blocks():
-    # Stadium canopy has a flared cap, louvres and a diagonal roof light.
-    m = layers3["block/体育馆"]
-    m.beam((-193.55, 243.46, 30.93), (-193.55, 243.46, 33.16), 4.18, 7.13, "a0a7a5", 40)
-    for j in range(32):
-        a = tau * j / 32
-        m.beam(
-            (-193.55 + 4.31 * cos(a), 243.46 + 4.31 * sin(a), 30.94),
-            (-193.55 + 7.23 * cos(a), 243.46 + 7.23 * sin(a), 33.236),
-            0.081,
-            0.081,
-            steel,
-            6,
-        )
-    m.beam((-193.55, 243.46, 33.197), (-193.55, 243.46, 33.51), 7.57, 7.57, "c8c8c2", 42)
-
-    # Follow the four curved roof patches with tapered, ribbed skylights.
-    for k in range(4):
-
-        def roof(u, v):
-            return gym_roof(k, u, v, 0.22)
-
-        for j in range(12):
-            a = 0.13 + j * 0.048
-            b = a + 0.048
-            w = 0.123 if k % 2 == 0 else 0.086
-            for t in (-w, 0):
-                m.quad(roof(t, a), roof(t + w, a), roof(t + w, b), roof(t, b), "768588")
-            m.beam(roof(-w, a), roof(w, a), 0.08, 0.08, steel, 6)
-            for t in (-w, 0, w):
-                m.beam(roof(t, a), roof(t, b), 0.081, 0.081, steel, 6)
-    for x in (-221, -215, -209, -203, -185, -179, -173, -167):
-        y = 193.18 + 0.103 * abs(x + 195)
-        m.cuboid(x, y, 1.21, 4.58, 0.44, 9.91, "345969")
-        for j in range(4):
-            m.cuboid(x - 1.98 + j * 1.32, y - 0.29, 1.22, 0.085, 0.14, 9.97, metal)
-        for z in (2.8, 4.39, 5.84, 7.28, 9.26):
-            m.cuboid(x, y - 0.316, z, 4.69, 0.13, 0.083, metal)
+def b11_returns(m):
+    """1-19. Ground and typical plans agree on both projections.
+    The widened link occurs only upstairs. Continue the archive slab pitch.
+    """
+    ground = chain(22246, 22255)
+    typical = chain(63819, 63828)
+    common = ground.intersection(typical)
+    west = common.intersection(box(165, 407, 181.4, 427))
+    west = west.union(common.intersection(box(181.4, 407, 190.768, 412.65)))
+    south = common.intersection(box(190.768, 404, 220.699, 412.7))
+    for g, n in ((west, 6), (south, 5)):
+        blocks.append(g)
+        m.skin(g, .48, "d8d6ce", -.12, "b56543")
+        for j in range(n):
+            z = .48 + j * 4.08
+            m.skin(g, z + 3.45, "aaa69e", z, "384f56")
+            m.skin(g.buffer(.06), z + 4.08, "b5afa3", z + 3.43, "bc724d")
+    link = typical.intersection(box(185.9, 382.8, 194, 399.6))
+    for j in range(1, 5):
+        # Overlap the archive slab by a few centimetres in plan and
+        # recess the cap slightly to avoid a shared coplanar strip.
+        z = .465 + 4.08 * j
+        m.skin(link, z, "b9b6ac", z - .32, "dbdcd5")
+        if j < 4:
+            m.skin(link.buffer(-.12), z + 3.78, "aaa69e", z - .01, "384f56")
+    ground_keep.append(link)
 
 
 def b11():
@@ -500,13 +478,17 @@ def b11():
     f = Mesh("fine/B11百叶与窗框")
     B = m.frame(233.77, 411.17, 0)
     F = f.frame(233.77, 411.17, 0)
+    # 1-19 has no seventh storey. Register the end screen with
+    # the six archive slabs (0.48 + 6 * 4.08) and keep the roof vents.
+    roof = 24.96
+    b11_returns(m)
     clay = "bf7457"
     edge = "455a61"
-    B(-4.42, 1.14, 0.14, 8.87, 2.28, 28.02, clay)
-    B(-0.61, 7.28, 0.16, 1.26, 14.56, 28.01, clay)
-    B(-4.42, 1.02, 28.117, 9.03, 2.12, 0.17, "ac644c")
-    for j in range(7):
-        z = 0.18 + 3.975 * j
+    B(-4.42, 1.14, 0.14, 8.87, 2.28, roof - .14, clay)
+    B(-0.61, 7.28, 0.16, 1.26, 14.56, roof - .16, clay)
+    B(-4.42, 1.02, roof, 9.03, 2.12, 0.17, "ac644c")
+    for j in range(6):
+        z = 0.48 + 4.08 * j
         F(-4.39, -0.035, z + 0.121, 8.804, 0.071, 0.044, "9e614d")
         B(0.115, 4.49, z + 0.553, 0.232, 8.88, 2.914, "3e6a76")
         for t in range(10):
@@ -514,7 +496,7 @@ def b11():
         for h in (0.558, 2.228, 3.419):
             B(0.232, 4.48, z + h, 0.13, 8.96, 0.083, edge)
         B(0.123, 10.797, z + 0.378, 0.297, 3.416, 3.066, "344851")
-        if j < 6:
+        if j < 5:
             B(0.451, 10.81, z + 0.126, 0.978, 3.45, 0.934, "e1e0da")
             for y in (9.27, 10.8, 12.3):
                 F(0.86, y, z + 1.025, 0.049, 0.053, 0.684, metal)
@@ -523,10 +505,14 @@ def b11():
         else:
             for l in range(17):
                 F(0.356, 10.785, z + 0.577 + l * 0.163, 0.247, 3.38, 0.071, steel)
-        if j == 6:
-            continue
+    # The louvred return is one level below the corner in labs/b11.
+    # Fit it to the stepped south wall instead of spanning the setback.
+    B = m.frame(228.57, 405.95, 0)
+    F = f.frame(228.57, 405.95, 0)
+    for j in range(5):
+        z = 0.48 + 4.08 * j
         # Recessed return next to the five full-height louvre modules.
-        B(-14.31, -0.31, z + 0.122, 15.34, 1.67, 3.965, "384f56")
+        B(-14.31, -0.31, z + 0.122, 15.34, 1.67, 4.08, "384f56")
         B(-14.51, -1.34, z + 0.05, 15.83, 1.68, 0.681, "e0ded5")
         B(-21.51, -1.197, z + 0.688, 2.628, 0.272, 3.26, "42818a")
         for h in (0.84, 1.61, 2.38, 3.15):
@@ -546,21 +532,13 @@ def b11():
             F(-10.3, -1.943, z + h, 3.47, 0.052, 0.046, metal)
         for k in (-11.91, -10.21, -8.79):
             F(k, -1.927, z + 0.63, 0.068, 0.064, 1.1, metal)
-    B(-14.51, -1.33, 24.03, 15.83, 1.68, 0.738, "dddcd4")
+    B(-14.51, -1.33, 20.88, 15.83, 1.68, 0.738, "dddcd4")
+    B = m.frame(233.77, 411.17, 0)
+    F = f.frame(233.77, 411.17, 0)
     for x, y, h in [(-4.63, 2.02, 2.31), (-1.67, 2.81, 2.69), (-1.58, 10.18, 1.43)]:
-        B(x, y, 28.09, 0.924, 0.881, h, clay)
-        B(x, y, 28.09 + h, 1.064, 1.01, 0.131, "a45a41")
+        B(x, y, roof, 0.924, 0.881, h, clay)
+        B(x, y, roof + h, 1.064, 1.01, 0.131, "a45a41")
         for j in range(5):
-            F(x, y - 0.467, 27.62 + h + j * 0.077, 0.5, 0.095, 0.04, edge)
-    for z, r, h in [(28.05, 0.28, 1.25), (29.3, 0.152, 1.11), (30.41, 0.315, 1.61)]:
+            F(x, y - 0.467, roof - .47 + h + j * 0.077, 0.5, 0.095, 0.04, edge)
+    for z, r, h in [(roof, 0.28, 1.25), (roof + 1.25, 0.152, 1.11), (roof + 2.36, 0.315, 1.61)]:
         m.beam((230.67, 414.52, z), (230.67, 414.52, z + h), r, r, "d2d1c8", 10)
-
-
-def gym_roof(k, u, v, lift=0):
-    """Shared curved metal roof and skylight reference surface."""
-    a, b = [(u, -1), (1, u), (-u, 1), (-1, -u)][k]
-    return (
-        -193.55 + a * (39.81 - 4.17 * u * u) * v,
-        243.46 + b * (55.8 - 6.4 * u * u) * v,
-        30.21 - 17.42 * v**0.73 + 3.24 * v * u * u + lift,
-    )

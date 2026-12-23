@@ -225,8 +225,9 @@ def classrooms():
             for j in range(7):
                 x = -25.4 - j * 6.92
                 m.cuboid(x, y + 10.42 * s, 0.16, 0.81, 1.94, 24.37, brick)
-            for j in range(1, 6):
-                m.cuboid(-45.3, y + 10.44 * s, 4 * j + 0.19, 44.3, 0.29, 0.62, cream)
+            floors = 5 if s < 0 else 6
+            for j in range(1, floors):
+                m.cuboid(-45.3, y + 10.44 * s, 24 * j / floors + 0.19, 44.3, 0.29, 0.62, cream)
         for u in range(5):
             m.cuboid(-19.91 + 0.41 * u, y, 0.163, 0.42, 20, 0.73 - 0.14 * u, "c4c1b9")
         for t in (-8.9, 8.9):
@@ -237,7 +238,7 @@ def classrooms():
 
 
 def labs():
-    # Break up the repeated flat roofs on the two banks of the entrance axis.
+    # Inner wings have short brick rooftop rooms in the axial aerials.
     for i, (u, v) in enumerate(
         [(298.1, 37.67), (298.1, -38.59), (189.6, 37.57), (189.5, -38.19), (109.6, 37.67), (109.5, -38.07)]
     ):
@@ -249,27 +250,6 @@ def labs():
             B(u + 4, s * 56, 25.06, 8.32, 7.54, 0.23, cream)
             for j in range(5):
                 B(u + 8.04, s * 56, 22.82 + j * 0.226, 0.18, 4.21, 0.137, trim)
-        for k in range(3):
-            a = u - 6 + k * 4.23
-            b = abs(v) + 4.43
-            B(a, s * b, 21.72, 2.9, 2.04, 1.27, "afbab9")
-            for t in (-0.7, 0.7):
-                B(a + t, s * b, 22.99, 1.17, 1.55, 0.12, "586870")
-            for t in (-0.65, 0, 0.65):
-                B(a, s * (b + t), 23.11, 2.76, 0.068, 0.077, cream)
-        for k in range(2):
-            x = u - 5 + k * 2.05
-            m.pipe(
-                [
-                    (*xy(x, s * (abs(v) + 6.1), A), 21.54),
-                    (*xy(x, s * (abs(v) + 6.1), A), 23.68),
-                    (*xy(x, s * (abs(v) + 8), A), 23.68),
-                    (*xy(x, s * (abs(v) + 8), A), 25.19),
-                ],
-                0.34,
-                "b8c1bf",
-                8,
-            )
         for j in range(4):
             for k in (-1, 1):
                 B(u + 4.88 * k, v - s * 2.07, 6.6 + j * 1.93, 0.28, 0.25, 1.83, "627574")

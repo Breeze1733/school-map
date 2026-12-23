@@ -71,7 +71,7 @@ def laboratories():
             for j in range(4):
                 for k in range(5):
                     B(308.97, s * (t + 1.88 + 1.1 * k), 6 + j * 4.32, 0.18, 0.92, 0.95, "38565e")
-            B(300.5, s * t, 21.74, 11, 7, 4.74, brick)
+            B(300.5, s * t, 21.54, 11, 7, 4.94, brick)
             for j in range(2):
                 for k in range(2):
                     B(306.05, s * (t - 2 + k * 1.34), 22.98 + j * 1.34, 0.22, 0.94, 0.93, dark)

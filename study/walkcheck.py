@@ -4,10 +4,12 @@ import sys
 
 sys.path.insert(0, ".")
 from bridges import *
+import basketball
 from lakeside import bridge, pavilion
 import cv2
 
-from navigation import ambient, nav, height
+from navigation import ambient, nav, height, entry_grid, meta as campus
+from grades import level
 
 assert np.array_equal(cv2.imread("web/ground.png", cv2.IMREAD_GRAYSCALE), ambient)
 field = cv2.merge([ambient, nav, height])
@@ -100,6 +102,405 @@ for x in (332, 334, 336):
     print("E2/E3", x, len(z), "samples, largest rise", np.abs(np.diff(z)).max())
 
 from sports import tracks
+import sports_garden as garden
+import sports_terrace as terrace
+import stadium
+import south_courts as south
+import swimming
+import tennis
+import volleyball as volley
+import west_courts as west
+import dorm_courts as dorm
+import hotel_sports as hotel
+import table_tennis as tables
+import c7_plaza as plaza
+import badminton
+import lecture_hall as lecture
+
+# Check the actual half-metre raster after the upper floor and tree buffers.
+# Each sample may span two risers. Compare absolute levels at cell centres.
+
+entry_base = campus["grade"]["lectureEntry"]["base"]
+for x in (46, 49, 52):
+    ys = np.arange(98.5, 78, -0.5)
+    route = np.column_stack((np.full_like(ys, x), ys))
+    states, offsets = np.array([ground_sample(*point) for point in route]).T
+    assert not states.any(), (x, ys[states != 0])
+    z = offsets + level(entry_grid, route) - entry_base
+    steps = np.ceil((lecture.FOOT - ys) / lecture.RUN).clip(0, lecture.COUNT)
+    rigid = ys <= lecture.FRONT
+    assert np.max(np.abs(z[rigid] - steps[rigid] * lecture.RISE)) <= 0.026
+    assert np.max(np.abs(np.diff(z[~rigid]))) < 0.09
+    assert np.max(np.abs(np.diff(z))) <= 0.351
+for p in [(43, 84), (55, 84), (49, 77.5), (55, 90)]:
+    assert ground_sample(*p)[0] == 255
+print("Lecture entrance: three lanes from shore to doors, both rails and side wall blocked")
+
+
+# The upper storey projects beyond the low wall. No fictitious step
+# between the terrain and the open strip under the cantilever.
+for x in (60, 80, 90, 108):
+    assert ground_sample(x, 88)[0] == 255
+    for y in np.arange(89, 94, 0.5):
+        assert ground_sample(x, y)[0] == 0, (x, y)
+    assert ground_sample(x, 90)[1] == 0
+print("Lecture north setback open to grade at four sections")
+
+
+# All the wells and all three pieces of each setting block walking.
+for obstacle in [*plaza.WELLS, *(item for group in plaza.SETTINGS for item in group)]:
+    assert ground_sample(*obstacle.centroid.coords[0])[0] == 255
+
+# Cross each of the three unoccupied bays between the paired trees.
+# Include the through routes and both connections to adjoining paving.
+routes = [
+    [(-580, 341), (-576, 341), (-576, 348), (-550, 348)],
+    [(-574, 329.5), (-536, 329.5), (-536, 294)],
+    [(-574, 338), (-539, 338)],
+    *[[(x, 322), (x, 345)] for x in (-566, -556.5, -547)],
+    *[[(x, 338), (x, 345)] for x in (-571, -542.5)],
+    [(-552, 329.5), (-552, 338)],
+]
+for route in routes:
+    for start, end in zip(route, route[1:]):
+        for x, y in np.linspace(start, end, 1 + int(np.linalg.norm(np.subtract(start, end)) * 2)):
+            code, h = ground_sample(x, y)
+            expected = badminton.FLOOR + dorm.C7.offset(x) if x < dorm.C7.right else plaza.FLOOR
+            assert code == 0 and abs(h - expected) < 0.026, (x, y, code, h, expected)
+print("C7 plaza: 24 wells, 9 seating groups, 3 open bays and both approaches")
+
+# Cross both ends of every C10 bay, walk between each pair of tables,
+# then continue east between the two existing roadside wells.
+for x in tables.XS:
+    for dx in (-0.55, 0, 0.55):
+        for dy in (-1, 0, 1):
+            assert ground_sample(x + dx, tables.Y + dy)[0] == 255
+        for dy in (-2.5, 2.5):
+            code, h = ground_sample(x + dx, tables.Y + dy)
+            expected = tables.FLOOR + tables.offset(round(2 * (x + dx)) / 2)
+            assert code == 0 and abs(h - expected) < 0.026, (x, dx, dy, code, h)
+for a, b in zip(tables.XS, tables.XS[1:]):
+    for x in np.linspace((a + b) / 2 - 0.4, (a + b) / 2 + 0.4, 3):
+        for y in np.arange(462, 473, 0.25):
+            assert ground_sample(x, y)[0] == 0, (x, y)
+# The neighbouring badminton net ends beside the south walk.
+assert ground_sample(-455, 462.5)[0] == 255
+for y in (462.5, 469.5, 471.5):
+    for x in np.arange(-454 if y == 462.5 else -455, -421, 0.25):
+        assert ground_sample(x, y)[0] == 0, (x, y)
+for y in (464.5, 465.0, 465.5, 466.0):
+    for x in np.arange(-423, -411.75, 0.25):
+        assert ground_sample(x, y)[0] == 0, (x, y)
+for x, y in [(-413.48, 461.2), (-410.8, 469.1)]:
+    assert ground_sample(x, y)[0] == 255, (x, y)
+print("C10 tables: 6 obstacles, 5 aisles, both end walks and eastern link")
+
+# Keep every south connector and both full north walks open between
+# the court rows and the dormitories. Inspect the actual raster heights.
+for row in dorm.ROWS:
+    for gate, _ in row.gates:
+        for offset in (-0.28, 0, 0.28):
+            x = gate.centroid.x + offset
+            for y in np.arange(gate.bounds[1] + 0.25, row.north - 0.2, 0.25):
+                assert ground_sample(x, y)[0] == 0, (x, y)
+    for y in (row.south + 0.7, row.north - 0.75):
+        route = np.array([ground_sample(x, y) for x in np.arange(row.left + 0.5, row.right - 0.4, 0.25)])
+        assert not route[:, 0].any()
+        assert np.abs(np.diff(route[:, 1])).max() <= 0.051
+    for x in row.xs:
+        for d in (-2.5, 0, 2.5):
+            assert ground_sample(x + d, row.y)[0] == 255
+            for side in (-1, 1):
+                nav_code, height_z = ground_sample(x + d, row.y + side * 3)
+                assert nav_code == 0
+                assert abs(height_z - 0.20 - row.offset(round((x + d) * 2) / 2)) < 0.026
+print("C9/C11: 8 links, both north walks, 20 half-courts and 10 blocked nets")
+
+for x, row, end in [(-475.59, dorm.C9, 477.04), (-577.38, dorm.C11, 475.72)]:
+    for dx in (-1.5, 0, 1.5):
+        for y in np.arange(row.north - 0.5, end - 0.25, 0.25):
+            assert ground_sample(x + dx, y)[0] == 0, (x + dx, y)
+print("C10/C11: both entrance aprons clear")
+
+# Walk both approaches through each gap in the two hedge rows. The
+# road-facing ends are just inside the kerbs, beyond the tree wells.
+for row in dorm.COURTYARDS:
+    for a, b in zip(row.xs, row.xs[1:]):
+        lo, hi = (392.65, 411.25) if row is dorm.LANE else (row.south - 1.3, row.end + 1.3)
+        for dx in (-0.3, 0, 0.3):
+            x = (a + b) / 2 + dx
+            for y in np.arange(lo, hi, 0.25):
+                assert ground_sample(x, y)[0] == 0, (x, y)
+    for x in row.xs:
+        for dx in (-2.5, 0, 2.5):
+            assert ground_sample(x + dx, row.y)[0] == 255
+            for side in (-1, 1):
+                code, h = ground_sample(x + dx, row.y + side * 3)
+                assert code == 0
+                assert abs(h - 0.20 - row.offset(round((x + dx) * 2) / 2)) < 0.026
+for bed in dorm.beds():
+    assert ground_sample(*bed.centroid.coords[0])[0] == 255
+for x in (-477, -476, -475.5):
+    for y in np.arange(354, 357.2, 0.25):
+        assert ground_sample(x, y)[0] == 0, (x, y)
+for x in np.arange(-581, -576, 0.25):
+    assert ground_sample(x, 341)[0] == 0
+print("C7–C9: 38 half-courts, 19 blocked nets, 16 hedges, 14 openings and both courtyard links")
+
+# Turn between the roadside tree pits and follow the widened ends.
+for x, path_x in [(-576.5, -579), (-535, -533)]:
+    for curb, turn in [(385.5, 388.5), (418.5, 415.5)]:
+        for y in np.linspace(curb, turn, 13):
+            assert ground_sample(x, y)[0] == 0, (x, y)
+        for u in np.linspace(x, path_x, 11):
+            assert ground_sample(u, turn)[0] == 0, (u, turn)
+
+# Traverse the two side paths, four entries and both inter-row links.
+for x in (-579, -533):
+    for y in np.arange(387.5, 416.6, 0.25):
+        assert np.allclose(ground_sample(x, y), (0, 0.15)), (x, y)
+for y in west.AISLES:
+    for offset in (-0.4, 0, 0.4):
+        row = np.array([ground_sample(x, y + offset) for x in np.arange(-579, -532.9, 0.25)])
+        assert not row[:, 0].any(), (y, offset)
+        assert np.abs(np.diff(row[:, 1])).max() <= 0.051
+        assert np.allclose(row[[0, len(row) // 2, -1], 1], [0.15, 0.20, 0.15])
+for x in west.COLUMNS:
+    for side in (-1, 1):
+        for y in np.arange(391, 413.1, 0.25):
+            assert ground_sample(x + side * 4, y) == (0, 0.2), (x, y)
+for obstacle in west.obstacles():
+    assert ground_sample(*obstacle.centroid.coords[0])[0] == 255, obstacle
+print("West Gate 3: four sidewalk connections, both paths, four entries, two links, 12 half-courts and obstacles")
+
+# Follow both sidewalk returns, the full C6 path and the five approaches
+# inside the fence. Check each half-court without crossing a net.
+for y in np.arange(247, 264.1, 0.25):
+    for x in (-519.5, np.interp(y, [247.5, 252], [-439.75, -438.75])):
+        assert np.allclose(ground_sample(x, y), (0, 0.15)), (x, y)
+for x in np.arange(-519.5, -438.9, 0.25):
+    assert np.allclose(ground_sample(x, 264), (0, 0.15)), x
+for a, b in volley.GATES:
+    for offset in (-0.32, 0, 0.32):
+        x = (a + b) / 2 + offset
+        route = np.array([ground_sample(x, y) for y in np.arange(254, 264.1, 0.25)])
+        assert not route[:, 0].any(), x
+        assert np.allclose(route[[0, -1], 1], [0.2, 0.15])
+        assert np.abs(np.diff(route[:, 1])).max() <= 0.051
+for x, y in volley.CENTRES:
+    for side in (-1, 1):
+        for d in np.arange(0.75, 10, 0.25):
+            assert ground_sample(x + side * d, y) == (0, 0.2), (x, d)
+for obstacle in volley.obstacles():
+    assert ground_sample(*obstacle.centroid.coords[0])[0] == 255, obstacle
+print("C6 volleyball: 2 sidewalk returns, 5 entrances, 6 half-courts and obstacles")
+
+# From the R12 footway to the gates and all the way around the pool.
+approach = [ground_sample(x, 780) for x in np.arange(-34, -68, -0.25)]
+assert all(n == 0 for n, _ in approach), approach
+assert np.abs(np.diff([z for _, z in approach])).max() <= 0.051
+for left, right in hotel.GATES:
+    for x in np.arange(left + 0.5, right, 0.5):
+        for y in np.arange(780, 798, 0.25):
+            assert ground_sample(x, y) == (0, 0.2), (x, y)
+for x in (-68, -38):
+    for y in np.arange(748, 776, 0.25):
+        assert ground_sample(x, y) == (0, 0.2), (x, y)
+for y in (748, 774):
+    for x in np.arange(-68, -37.9, 0.25):
+        assert ground_sample(x, y) == (0, 0.2), (x, y)
+for obstacle in hotel.obstacles():
+    assert ground_sample(*obstacle.centroid.coords[0])[0] == 255, obstacle
+assert ground_sample(-54, 761) == (98, 0.1)
+print("Hotel: roadside approach, 2 tennis gates, pool circuit, obstacles and basin")
+
+# Cross both openings, follow the eastern sideline and walk through
+# every court row. Keep the narrow post bases between baselines blocked.
+for lo, hi in south.GATES:
+    for lane in (-0.45, 0, 0.45):
+        route = np.arange(35, 45.6, 0.15)
+        gate_samples = np.array([ground_sample(*south.point(u, (lo + hi) / 2 + lane)) for u in route])
+        assert not gate_samples[:, 0].any(), (lo, lane)
+        assert np.all(gate_samples[route < 40, 1] == 0.2) and gate_samples[-1, 1] == 0
+        assert np.abs(np.diff(gate_samples[:, 1])).max() < 0.051
+for v in np.arange(96, 184.75, 0.2):
+    assert ground_sample(*south.point(36, v)) == (0, 0.2), v
+for row in south.ROWS:
+    start, mid = south.local(row[0]).mean(axis=0)
+    for u in np.arange(start - 7, 37, 0.2):
+        assert ground_sample(*south.point(u, mid)) == (0, 0.2), (u, mid)
+    assert ground_sample(*south.point(39.95, mid))[0] == 255
+for u, v in south.CENTRES:
+    for side in (-1, 1):
+        assert ground_sample(*south.point(u, v + side * south.POST))[0] == 255
+for u, v, _ in south.MASTS:
+    assert ground_sample(*south.point(u, v))[0] == 255
+print("South courts: both east gates, sideline and three cross-court routes clear, 24 posts and 30 masts blocked")
+
+# The stand roof must shade the colonnade without closing the passage.
+for d in (57.25, 58, 58.6):
+    for s in np.arange(-65, 65.1, 0.2):
+        state, z = ground_sample(*stadium.point(d, s))
+        assert state == 0 and abs(z - stadium.APRON) < 0.001, (d, s, state, z)
+for solid in [stadium.CORE, *stadium.PIERS]:
+    assert ground_sample(*solid.representative_point().coords[0])[0] == 255
+print("South stand: three clear 130 m routes, rear wall and piers blocked")
+
+# Follow the two ramp centre lines and their common landing at cell centres.
+# A single flat mask or an opening across the middle rail must fail.
+for x, a, b, start in [(-118.5, 269.32, 283.31, 0.16), (-121.5, 283.31, 266.8, 1.0)]:
+    for y in np.arange(np.ceil(2 * min(a, b)) / 2, max(a, b), 0.5):
+        state, z = ground_sample(x, y)
+        assert state == 0 and abs(z - start - 0.84 * (y - a) / (b - a)) < 0.026, (x, y, state, z)
+        if y >= 269.5:
+            assert ground_sample(-120, y)[0] == 255
+# Cross the ramp toe and approach it from the sidewalk and stair apron.
+approach = [(x, 265) for x in np.arange(-118.5, -112, 0.5)]
+approach.extend((-118.5, y) for y in np.arange(263, 269.6, 0.5))
+for x, y in approach:
+    state, z = ground_sample(x, y)
+    assert state == 0 and abs(z - 0.16) < 0.051, (x, y, state, z)
+for x in np.arange(-121.5, -118.4, 0.5):
+    assert ground_sample(x, 284.5) == (0, 1.0), (x, ground_sample(x, 284.5))
+# Stair samples follow the raster's 0.5 m spacing, not individual risers.
+stair = [ground_sample(x, 255) for x in np.arange(-117, -123.51, -0.5)]
+assert all(state == 0 for state, z in stair)
+levels = np.array([z for state, z in stair])
+assert np.all(np.diff(levels) >= 0) and abs(levels[-1] - levels[0] - 1.68) < 0.05, levels
+for x in np.arange(-155, -127, 0.5):
+    state, z = ground_sample(x, 256)
+    assert state == 0 and abs(z - 0.16) < 0.026, (x, state, z)
+for x in np.arange(-126.5, -121, 0.5):
+    state, z = ground_sample(x, 265)
+    expected = 0.16 + 1.68 * np.clip((x + 126) / 2, 0, 1)
+    assert state == 0 and abs(z - expected) < 0.026, (x, state, z)
+for y in [209, 222, 240, 243.5]:
+    assert ground_sample(-149, y)[0] == 255
+print("Gym: both ramp runs, turn, landing and forecourt open, divider and beds blocked")
+
+# Follow the narrow link and turn west along the pool fence. Stay on
+# cell centres at the gate so rounding cannot skip a step or a barrier.
+for offset in (-0.5, 0, 0.5):
+    path = [(-158.5 + offset, y) for y in np.arange(282, 297, 0.5)]
+    path.extend((x, 296.5 + offset) for x in np.arange(-158.5, -164.1, -0.5))
+    for y in np.arange(296.5, 320, 0.5):
+        path.append((np.interp(y, [298.34, 317.83], [-164.04, -160.78]) + offset, y))
+    path.extend((x, 320 + offset) for x in np.arange(-161, -215, -0.5))
+    path.extend((-215 + offset, y) for y in np.arange(320, 325.5, 0.5))
+    for x, y in path:
+        state, z = ground_sample(x, y)
+        expected = garden.FLOOR - 0.10 * max(0, y - 322.3) / 3.2
+        assert state == 0 and abs(z - expected) < 0.026, (x, y, state, z)
+for solid in [garden.BASE, garden.HOUSE, garden.STAIR, garden.LAWN, *(outer for _, outer in garden.WELLS)]:
+    assert ground_sample(*solid.centroid.coords[0])[0] == 255
+print("Garden: three clear gym-to-gate routes, plinth, building, lawn and five light wells blocked")
+
+# Annex switchback. At the bottom turn both lanes must have the same
+# level. At the top the short westward link must clear the stair cheek.
+def pool_entry(x, y):
+    state, offset = ground_sample(x, y)
+    datum = campus["grade"]["thresholds"]["entry/游泳场配楼"]
+    return state, offset + level(entry_grid, np.array([[x, y]]))[0] - datum
+
+
+for x, start, end, z0 in [(-118.5, 374.25, 359.92, 0.16), (-120, 359.92, 374.25, 1.0)]:
+    for y in np.arange(360, 374.1, 0.5):
+        state, z = pool_entry(x, y)
+        expected = z0 + 0.84 * (y - start) / (end - start)
+        assert state == 0 and abs(z - expected) < 0.026, (x, y, state, z)
+        assert ground_sample(-119, y)[0] == 255
+for y, a, b, expected in [(375, -118.5, -112, 0.16), (359, -120, -118, 1), (375, -122, -120, 1.84)]:
+    for x in np.arange(a, b + 0.1, 0.5):
+        state, z = pool_entry(x, y)
+        assert state == 0 and abs(z - expected) < 0.026, (x, y, state, z)
+for y in np.arange(375, 380.1, 0.5):
+    state, z = pool_entry(-122, y)
+    assert state == 0 and abs(z - 1.84) < 0.026, (y, state, z)
+steps = [pool_entry(x, 380) for x in np.arange(-117, -126.1, -0.5)]
+assert all(state == 0 for state, z in steps)
+levels = np.array([z for state, z in steps])
+# At x=-121 the top landing crosses changing terrain. Rounding each
+# offset to 5 cm can introduce a small apparent dip on this flat stretch.
+assert np.all(np.diff(levels[:9]) > 0) and abs(levels[0] - 0.16) < 0.026, levels
+assert np.allclose(levels[8:], 1.84, atol=0.026), levels
+for x, y in [(-122, 370), (-123, 386), (-118, 386)]:
+    assert ground_sample(x, y)[0] == 255
+print("Pool annex: both runs, south turn, sidewalk, stair and upper landing open, divider and bank blocked")
+
+# Use the delivered raster, including the steps in the southwest opening.
+for x in (-212.7, -181.65, -149.24):
+    for y in np.arange(329, 386, 0.2):
+        state, z = ground_sample(x, y)
+        assert state == 0 and abs(z - swimming.FLOOR) < 0.001, (x, y, state, z)
+for x in swimming.CENTRES:
+    for y in (333, 357, 381):
+        assert ground_sample(x, y)[0] == 98
+    assert ground_sample(x, 327)[0] == 255
+    assert ground_sample(x, 388)[0] == 0
+    assert ground_sample(x, terrace.EDGE)[0] == 255
+for x, y in swimming.BENCHES:
+    assert ground_sample(x, y)[0] == 255
+for x in swimming.POSTS:
+    assert ground_sample(x, swimming.BAYS[4])[0] == 255
+for y, expected in [(325.5, 0.05), (326, 0.2), (326.5, 0.3), (327, 0.3)]:
+    state, z = ground_sample(-215, y)
+    assert state == 0 and abs(z - expected) < 0.001, (y, state, z)
+assert ground_sample(-217, 351)[0] == 255
+print("Swimming: 3 open walks and south gate, water, seating, posts and fences separated")
+
+# Follow the delivered raster across the former north fence and back
+# down to the court. Absolute elevations include the cut under the deck.
+def terrace_route(points, height):
+    for x, y in points:
+        state, offset = ground_sample(x, y)
+        z = offset + level(entry_grid, np.array([[x, y]]))[0]
+        assert state == 0 and abs(z - height) < 0.026, (x, y, state, z, height)
+
+
+upper = campus["grade"]["floors"][swimming.ANNEX] + swimming.FLOOR
+lower = campus["grade"]["thresholds"][terrace.LAYER] + terrace.FLOOR
+for y in (389.5, 390, 390.5):
+    terrace_route([(x, y) for x in np.arange(-214, -127, 0.5)], upper)
+for y in (396.0, 396.5, 397.0):
+    terrace_route([(x, y) for x in np.arange(-204, -121.5, 0.5)], lower)
+terrace_route([(-120, y) for y in np.arange(396.5, 436.5, 0.5)], lower)
+for x in np.arange(-120, -112, 0.5):
+    assert ground_sample(x, 389.5)[0] == 0
+    assert ground_sample(x, 434.5)[0] == 0
+assert ground_sample(-119, 432)[0] == 255
+for x, y in terrace.COLUMNS:
+    assert ground_sample(x, y)[0] == 255
+for a, b in terrace.GAPS:
+    assert ground_sample((a + b) / 2, terrace.EDGE)[0] == 255
+for x in (-120.5, -120):
+    ys = np.arange(393, 396.6, 0.5)
+    states, offsets = np.array([ground_sample(x, y) for y in ys]).T
+    z = offsets + level(entry_grid, np.column_stack((np.full_like(ys, x), ys)))
+    assert not states.any() and np.all(np.diff(z) <= 0.026) and abs(z[-1] - lower) < 0.026, (x, states, z)
+print("Terrace: 3 upper and 3 lower tracks, east stair, covered passage and tennis approach clear")
+
+# A continuous path across the compound, ten open gates and a closed bay
+# between each pair. A missing fence must not make the access check pass.
+for x in np.arange(-204, -120, 0.2):
+    for y in (435.6, 436.3, 437):
+        assert ground_sample(x, y) == (0, 0.2), (x, y)
+for lo, hi in tennis.ROWS:
+    edge = hi if hi < 436 else lo
+    for a, b in tennis.GATES:
+        for y in np.arange(edge - 0.9, edge + 0.91, 0.1):
+            assert ground_sample((a + b) / 2, y)[0] == 0, (a, y)
+    for x in tennis.CENTRES:
+        assert ground_sample(x, edge)[0] == 255
+        assert ground_sample(x, (lo + hi) / 2)[0] == 255
+for seat, roof in tennis.SHELTERS:
+    x, y = seat.centroid.coords[0]
+    assert ground_sample(x, y)[0] == 255
+    for v in (roof.bounds[1] - 0.72, roof.bounds[3] + 0.72):
+        for u in np.arange(x - 2, x + 2.01, 0.1):
+            assert ground_sample(u, v) == (0, 0.2), (u, v)
+for x, y, _ in tennis.mast_sites():
+    assert ground_sample(x, y)[0] == 255
+print("Tennis: central walk, 10 gates and 8 side passages open, seats, masts, fences and nets blocked")
 
 # Compare sampled boundary lines to their source vertices, in sheet metres.
 for x, y, a, half, radius, side, key in tracks:
@@ -150,6 +551,12 @@ from roadside import crossing_sites
 
 # Test landing on the stripe centre line from one kerb to the other.
 for idx, x, y, a, w, d in crossing_sites():
+    # A nominal carriageway width cannot detect a zebra ending in a
+    # turning lane. Both landing footprints must be on actual pavement.
+    for side in (-1, 1):
+        dx, dy = xy(0, side * (w / 2 + 1.02), a)
+        pad = rect(x + dx, y + dy, d - 0.41, 1.64, a)
+        assert pad.disjoint(drive) and border.covers(pad), (idx, x, y, side)
     offsets = [xy(0, t, a) for t in np.linspace(-w / 2, w / 2, 37)]
     section = [ground_sample(x + u, y + v) for u, v in offsets]
     assert all(nav == 0 and z < 0.3 for nav, z in section), (idx, x, y, section)
@@ -180,10 +587,52 @@ print("D4 entrance: sloping pavement and roadside steps")
 
 # The west stair runs straight out onto the square on the same axis.
 # Check both the raster and actual bridge solids, including the former spur.
-from bridgeheads import plaza_exit, paving
+from bridgeheads import plaza_exit, paving, WELLS, WALL_RUNS, D4_WELL
 from field_details import second_xy
 
 aprons = paving()
+for edge in [D4_WELL, *WELLS, *WALL_RUNS]:
+    assert ground_sample(*edge.centroid.coords[0])[0] == 255
+
+
+def bridge_levels(route, deck):
+    # Compare the sampled walking heights with the bridge solids in their
+    # common local frame. Ground offsets alone vary over the carriageways.
+    pixels = np.rint(np.array(route) * 2) * 0.5
+    offsets = [ground_sample(*p)[1] for p in pixels]
+    return offsets + level(entry_grid, pixels) - campus["grade"]["thresholds"][deck]
+
+
+for lane in (-2.1, 0, 2.1):
+    span = [northXY(s, lane) for s in np.arange(38.5, north_end - 0.5, 0.125)]
+    assert np.max(abs(bridge_levels(span, NORTH_DECK) - north_top)) < 0.026
+    south_span = [southXY(s, lane) for s in np.arange(47, south_end - 0.5, 0.125)]
+    assert abs(bridge_levels(south_span, SOUTH_DECK) - SOUTH_TOP).max() < 0.026
+    ramp = [southXY(s, lane) for s in np.arange(0.5, 47, 0.25)]
+    heights = bridge_levels(ramp, SOUTH_DECK)
+    assert np.diff(heights).min() >= -0.051 and np.diff(heights).max() < 0.105
+    toe = level(entry_grid, np.array([southXY(0, lane)]))[0] + 0.2
+    assert abs(heights[0] + campus["grade"]["thresholds"][SOUTH_DECK] - toe) < 0.04
+print("South bridge: level span and continuous gym ramp on three lanes")
+print("North bridge: level span across three lanes, six tree wells and low wall blocked")
+# Walk from the canteen path through both breaks in the planted edge.
+assert ground_sample(*basketball.HEDGE.centroid.coords[0])[0] == 255
+for s in basketball.GATES:
+    for lane in (-0.5, 0, 0.5):
+        for t in np.arange(-3.7, -14, -0.125):
+            assert ground_sample(*northXY(s + lane, t)) == (0, 0.2), (s, lane, t)
+for s in basketball.CENTRES:
+    assert ground_sample(*northXY(s, court_fence))[0] == 255
+    for side in (-1, 1):
+        assert ground_sample(*northXY(s, basketball.MID + side * 15.83))[0] == 255
+    for t in np.arange(-14.3, -42.2, -0.25):
+        assert ground_sample(*northXY(s, t)) == (0, 0.2), (s, t)
+for s, t in basketball.MASTS:
+    assert ground_sample(*northXY(s, t))[0] == 255
+for s in np.arange(107, 183, 0.25):
+    assert ground_sample(*northXY(s, basketball.MID)) == (0, 0.2), s
+print("Basketball: two entrances, all four courts and cross-court walk clear, eight bases and ten poles blocked")
+
 west_routes = []
 for s in court_row:
     assert ground_sample(*northXY(s, 3.25))[0] == 255
@@ -204,9 +653,10 @@ for lane in (-1.5, 0, 1.5):
     west_routes.append(route)
     levels = [ground_sample(x, y) for x, y in route]
     assert all(k in (24, 0) for k, _ in levels)
-    assert abs(levels[0][1] - north_top) < 0.04
+    z = bridge_levels(route, NORTH_DECK)
+    assert abs(z[0] - north_top) < 0.04
     assert all(k == 0 and 0.14 < h < 0.31 for k, h in levels[start_ground:])
-    assert all(-0.46 <= z - h <= 0.11 for (_, h), (_, z) in zip(levels, levels[1:]))
+    assert np.all((-0.46 <= np.diff(z)) & (np.diff(z) <= 0.11))
     print("North stairs straight onto the square", lane, len(route), "samples")
 
     # Independently verify access to the facade from within the square.
@@ -352,7 +802,8 @@ with gzip.open("web/campus.gz") as f:
                 assert np.allclose(heights[::-1], np.linspace(hi, lo, nsteps, endpoint=False), atol=1e-5)
             print(name, counts, "model steps, centre strip", width, "m")
             continue
-        low = tris[tris[:, :, 2].min(axis=1) < 4.9, :, :2]
+        clearance = xyz[:, 2] + meta["grade"]["thresholds"][name] - level(entry_grid, xyz[:, :2])
+        low = tris[clearance[ids].min(axis=1) < 4.9, :, :2]
         footprint = sh.convex_hull(sh.multipoints(low))
         assert not sh.intersects(drive, footprint).any(), name
         if name == "viaduct/北天桥":
@@ -363,7 +814,7 @@ with gzip.open("web/campus.gz") as f:
             envelopes = sh.convex_hull(sh.multipoints(tris[:, :, :2]))
             tree = sh.STRtree(envelopes)
             for route in west_routes:
-                levels = np.array([ground_sample(x, y)[1] for x, y in route])
+                levels = bridge_levels(route, NORTH_DECK)
                 steps, faces = tree.query(sh.points(route), predicate="dwithin", distance=0.24)
                 hits = (high_z[faces] > levels[steps] + 0.38) & (low_z[faces] < levels[steps] + 2.05)
                 for i, face in zip(steps[hits], faces[hits]):

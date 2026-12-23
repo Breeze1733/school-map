@@ -30,17 +30,35 @@ def street_detail():
             stalls.append(p)
             m.skin(p.difference(p.buffer(-0.072)), 0.199, white)
     m.skin(line(L([(-227, -192), (-203, -190)]), 4.1), 0.062, "737b7d", -0.04)
+    # Several rows meet the kerb (notably R17 and R18). Allow only
+    # shallow overlaps, then trim the actual paint and paving clear.
+    clear_kerb = drive.buffer(0.26)
+    sh.prepare(clear_kerb)
+    seen = set()
     for k in ["car", "建筑-停车场-车位", "停车", "停车场", "G-道路-停车位"]:
         for i, p in chains(k):
             if not p.is_ring or not 11 < p.length < 23:
                 continue
             area = P(p)
-            if not 8 < area.area < 22 or fixed.intersects(area):
+            if not area.is_valid or not 8 < area.area < 22:
                 continue
+            if clear_kerb.intersects(area):
+                if area.intersection(drive).area > 0.25:
+                    continue
+                area = area.difference(clear_kerb)
+            if area.area < 8 or fixed.intersects(area):
+                continue
+            # Duplicate closed outlines in the parking layer (47936/46,
+            # 47954/58, etc.) would draw coplanar white triangles twice.
+            key = area.normalize().wkb
+            if key in seen:
+                continue
+            seen.add(key)
             stalls.append(area)
             m.skin(area.difference(area.buffer(-0.092)), 0.199, white)
     if stalls:
         bays = join(stalls).buffer(0.43, quad_segs=2).buffer(-0.21, quad_segs=2)
+        bays = bays.difference(drive.buffer(0.23))
         m.skin(bays, 0.18, "858881", 0.02)
         ground_keep.append(bays)
 
@@ -79,7 +97,11 @@ def street_detail():
             p, t = [l.interpolate(x) for x in (u, v)]
             paths.append(P([p, t, q.interpolate(q.project(t)), q.interpolate(q.project(p))]))
     foot = join(paths).difference(fixed).simplify(0.08)
-    m.skin(foot, 0.155, "c7bda7", 0.019)
+    # The C6 and C7 models replace these paths, including their corners.
+    from c7_plaza import CUT
+    from volleyball import WALK
+
+    m.skin(foot.difference(WALK).difference(CUT), 0.155, "c7bda7", 0.019)
     ground_keep.append(foot)
     beds = join(g for g in parcels("园林花坛") if 4 < g.area < 280).difference(fixed)
     m.skin(beds, 0.41, "536e34", 0.09)

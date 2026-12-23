@@ -78,6 +78,59 @@ def align(roads):
     adopt(5, [*curve(a, 2).coords, *substring(roads[5][0], 288, roads[5][0].length).coords])
     reset(7, -1, 5)
     reset(9, 0, 5)
+    # Gym south fork. The mapped road continues straight east here.
+    # 62017 ends on the western approach, slightly west of the bend.
+    # Use that endpoint as a shared node rather than snapping the branch
+    # to the old rounded shortcut through the north sidewalk.
+    through, spur = roads[9][0], roads[10][0]
+    branch = points(62017)[-1]
+    adopt(9, [
+        *(p for p in through.coords if p[0] < points(61976)[-1][0]),
+        *reversed(points(61976)), points(61974)[1], branch,
+        *points(61983), *points(61985),
+        *(p for p in through.coords if p[0] > points(61985)[-1][0]),
+    ])
+    adopt(10, [
+        *reversed(points(62017)), *reversed(points(62015)[:-1]),
+        *(p for p in spur.coords if p[1] < points(62015)[0][1]),
+    ])
+    # The two straight kerbs are parallel, including the light-paved
+    # approach. Keep the plaza end, where the drawn kerbs turn outwards.
+    west, east = points(62074)[0][0], points(62082)[0][0]
+    x = (west + east) / 2
+    adopt(33, [snap(9, (x, roads[33][0].coords[0][1])),
+               (x, points(62076)[-1][1])], east - west)
+
+    # B12 east: the branch leaves at a right angle (62263), then
+    # rejoins the medical road at 47788. The old polyline cut across
+    # both forks and continued past the merge to the south bend.
+    north, south = points(62263)[0], points(47788)[0]
+    medical = roads[16][0]
+    adopt(16, [
+        medical.coords[0], north, south, *points(47787),
+        *reversed(points(47776)[:-1]), points(47769)[0],
+        *(p for p in medical.coords if p[0] < points(47769)[0][0]),
+    ])
+    adopt(17, [
+        *points(62263), points(62258)[1], *points(62260), *points(62262),
+        points(47777)[1], *points(47779), *points(47781), *points(47783), south,
+    ])
+
+    # South inner street. Independent kerb pairs 47819/20 and 47274/47344
+    # bracket six metres on the two legs. Preserve the shared R34 endpoint.
+    adopt(18, roads[18][0].coords, 6)
+
+    # East entrance, between 29922/23. Tie both ends to the ring roads.
+    adopt(23, [snap(6, points(40499)[0]), snap(4, points(40501)[-1])], 12)
+
+    # North of B11 the long arcs 25118/24 bracket the dashed axis, not
+    # the competing diagonal 29991. Stop at the T with R27.
+    arc = L([p for i in range(25515, 25520) for p in points(i)])
+    node = arc.interpolate(arc.project(Point(points(29985)[0]))).coords[0]
+    adopt(27, [node, *list(roads[27][0].coords)[1:]])
+    exit_arc = substring(arc, arc.project(Point(node)), 0)
+    adopt(28, [*list(exit_arc.coords)[:-1], snap(6, points(25515)[0])], 5)
+
     adopt(14, [snap(1, (-649.8, 557.9)), (-642, 557.9), (-361, 557.9), snap(7, (-353, 557.9))])
     reset(22, 0, 14)
     reset(32, 0, 14)

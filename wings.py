@@ -75,6 +75,7 @@ def housing(number, g):
     rng = random.Random(740 + number)
     occupied = []
     m.wings = []
+    m.south_steps = {}
     for x, y, X, Y, f, *depth in data["WINGS"][str(number)]:
         a = atan2(y - Y, X - x)
         w = hypot(X - x, Y - y) * 0.661
@@ -244,7 +245,10 @@ def housing(number, g):
             for t in (-1.29, 1.29):
                 B(t, -d / 2 - 1.65, 3.12, 0.39, 0.39, 0.069, "fff7e0")
             for j in range(2):
+                base = len(m.v)
                 B(0, -d / 2 - 3.33 + j * 0.345, 0.086, 5.19, 0.355, 0.112 * (1 + j), "bfb9b1")
+                if j == 0:
+                    m.south_steps[len(m.wings) - 1] = m.v[base:]
     ground_keep.extend(occupied)
     # Ground paving and garden surfaces follow the terrain, not the floor plates.
     m = Mesh(f"site/C{number} 庭院")
@@ -323,6 +327,18 @@ def faculties():
                 faces = faces[(v[faces, 1] < 380).all(axis=1)]
                 if not len(faces):
                     continue
+            # 1-18: the detached oval and its neck belong to B10. The
+            # archive groups them with B11. Split in the empty band between
+            # buildings before computing per-mesh slab levels and bounds.
+            if key == "B11":
+                south = v[faces, 1] < 350
+                assert np.array_equal(south.any(axis=1), south.all(axis=1))
+                for owner, group in (("block/B10", south[:, 0]), ("block/B11", ~south[:, 0])):
+                    if group.any():
+                        used, remap = np.unique(faces[group].ravel(), return_inverse=True)
+                        mesh = layers3[owner] if owner in layers3 else Mesh(owner)
+                        mesh.add(v[used].tolist(), remap.reshape(-1, 3).tolist(), colors.get(c, c.lstrip("#")))
+                continue
             name = "block/" + key if " " not in key else "shore/" + key
             m = layers3[name] if name in layers3 else Mesh(name)
             m.add(v.tolist(), faces.tolist(), colors.get(c, c.lstrip("#")))

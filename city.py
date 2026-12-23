@@ -2,6 +2,7 @@
 
 from terrain import *
 import residence_fronts as fronts
+import lecture_hall
 
 r = random.Random(933)
 chalk = "ebe8dc"
@@ -17,6 +18,8 @@ def mark(label, x, y, h):
 
 
 def source_road():
+    from south_courts import PAD as court_pad
+    from dorm_courts import LANE, walks
     from bridges import bridge_axes
     from bridgeheads import kerb_cuts
 
@@ -36,11 +39,12 @@ def source_road():
     stripes = join(rect(x, y, d + 2.6, w, a) for _, x, y, a, w, d in crossing_sites())
     m = Mesh("street")
     # Surface layering at the city boundary. No vertical skirt or slab.
-    m.skin(rim.difference(water).difference(concert.CUT), -0.058, "cbc8b8")
+    m.skin(rim.difference(water).difference(concert.CUT).difference(court_pad), -0.058, "cbc8b8")
     m.skin(landscape.difference(ROUTE).difference(slope.CLEAR).difference(concert.CLEAR), 0.012, "7ca760")
     m.skin(water, -0.181, "318697")
     m.skin(water.buffer(0.44).difference(water), 0.17, "c6bbb0", -0.23, "9b9485")
-    m.skin(border.difference(drive).difference(drops), 0.13, "c4c0af", -0.11)
+    sidewalk = border.difference(drive).difference(drops).difference(join(walks(LANE)))
+    m.skin(sidewalk, 0.13, "c4c0af", -0.11)
     m.skin(drive.buffer(0.22).difference(drive).difference(drops), 0.153, chalk, 0.116)
     m.skin(drive.difference(CLEAR), -0.012, "646e73")
     graded_surface(m, drive.intersection(CLEAR), -0.012, "646e73")
@@ -49,7 +53,9 @@ def source_road():
         m.skin(line(promenade.offset_curve(side), 0.19), 0.161, sand)
     for i, (g, w) in enumerate(roads):
         if i == 33:
-            m.skin(line(substring(g, 7, g.length), w), 0.003, "c6c1b3")
+            # Carry the light finish through both returns to the plaza.
+            west, start, east, end = gym_approach.bounds
+            m.skin(sh.clip_by_rect(gym_approach, west - 1, start + 7, east + 1, end + 1), 0.003, "c6c1b3")
             continue
         if w < 7.4 or w == 35:
             continue
@@ -112,7 +118,7 @@ def source_road():
     mark_crossings(m)
 
 
-def building(key, g, h, n, kind="faculty", base=0.12, c=None):
+def building(key, g, h, n, kind="faculty", base=0.12, c=None, lower=None):
     if g.is_empty:
         return
     m = Mesh("block/" + key)
@@ -120,8 +126,21 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
     x, y = g.centroid.coords[0]
     mark(key, x, y, h)
     c = c or r.choice(["b56641", "aa5339", "b15735", "be6744", "b7603c"])
+    if kind == "pool":
+        from swimming import annex
+
+        annex(m, g, h, c)
+        return
+    if lower is not None:
+        mask, low_height, floors = lower
+        volume(m, key, g.intersection(mask), low_height, floors, kind, base, c, g)
+        volume(m, key, g.difference(mask), h, n, kind, base, c, g)
+    else:
+        volume(m, key, g, h, n, kind, base, c, None)
+
+
+def volume(m, key, g, h, n, kind, base, c, whole):
     dorm = kind == "dorm"
-    step = (h - base) / n
     split = key == "D5 教师宿舍"
     if split:
         m.skin(g.difference(fronts.RECESS), 3.2, chalk, -0.24, chalk)
@@ -132,10 +151,20 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
     for X, Y, a, w, inside in sides(g):
         if w < 3:
             continue
+        # No windows or awnings on the partition between stepped volumes.
+        if whole is not None and whole.contains(Point(X + .04 * sin(a), Y - .04 * cos(a))):
+            continue
         if key == "学生服务中心" and X > -415.5 and w > 18:
             continue
         if kind == "class" and key in ("A1", "A2", "A3") and X > -24 and abs(sin(a)) > 0.96:
             continue
+        # 1-21: five levels on the south classroom bar, six on
+        # the north and service side. Aerials show a common roof frame.
+        n_side = n
+        if kind == "class" and key in ("A1", "A2", "A3"):
+            if Y < 157.54 + 88 * (int(key[1]) - 1) and X > -73:
+                n_side = 5
+        step = (h - base) / n_side
         B = m.frame(X, Y, a)
         bays = max(1, round(w / (3.36 if dorm else 3.1)))
         d = w / bays
@@ -150,7 +179,7 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
         gallery = dorm or inside or court
         recessed = split and Y > 226 and X < -406
         face = "e2e4df" if inside else "b76b4e" if kind == "class" else c
-        for j in range(int(recessed), n):
+        for j in range(int(recessed), n_side):
             z = base + j * step
             B(0, -0.07, z + 0.74, w - 0.54, 0.18, step - 1.52, "3a5863" if j % 3 else glass)
             if not gallery:
@@ -194,31 +223,8 @@ def building(key, g, h, n, kind="faculty", base=0.12, c=None):
         from architecture import teaching_roof
 
         teaching_roof(m, key, h)
-        return
-    inner = g.buffer(-1.55)
-    if not inner.is_empty:
-        sh.prepare(inner)
-        x0, y0, x1, y1 = g.bounds
-        for i, X in enumerate(np.arange(x0 + 3, x1 - 2, 4.1)):
-            for j, Y in enumerate(np.arange(y0 + 3, y1 - 1, 3.4)):
-                if not inner.contains(box(X - 1.9, Y - 1.4, X + 1.9, Y + 1.4)):
-                    continue
-                if (i + j * 3) % 17 == 5:
-                    m.cuboid(X, Y, h + 0.27, 2.41, 2.25, 1.15, "d3d0c5")
-                    for s in (-0.58, 0.58):
-                        m.cuboid(X + s, Y, h + 1.42, 0.86, 1.46, 0.08, "616e74")
-                elif (
-                    not dorm
-                    and i % 7 != 0
-                    and not (key in ["B" + str(n) for n in range(3, 9)] and j % 4 != 1)
-                ):
-                    m.cuboid(X, Y, h + 0.44, 4.02, 2.89, 0.17, "435b70")
-                    for f in (-1, 0, 1):
-                        m.cuboid(X + f, Y, h + 0.61, 0.042, 2.89, 0.042, "99a8b1")
-        q = inner.representative_point()
-        if inner.contains(box(q.x - 3, q.y - 3, q.x + 3, q.y + 3)):
-            m.cuboid(q.x, q.y, h + 0.29, 6.3, 6.23, 2.69, c)
-            m.cuboid(q.x, q.y, h + 2.98, 6.8, 6.8, 0.22, chalk)
+    # No equipment grid on generic footprints. The A and B wings have
+    # separate roof models based on their respective aerial views.
 
 
 def precincts():
@@ -246,8 +252,21 @@ def precincts():
             )
         g = shape(j)
         key = "B" + str(i)
-        building(key, g.difference(bridge), 21.28, 5, c=["b7603c", "ae5339", "b56b45"][i % 3])
-        connectors(layers3["block/" + key], g.intersection(bridge))
+        # 1-08 … 1-15: the north court bar and the short inner return
+        # are marked 4层. The long axial front and south bar are 5层.
+        # Use the courtyard wall for the step and stop at the link.
+        north = [-19.323, -252.695, 22.764, -210.723, 64.507, -168.865][i - 3]
+        outer = box(0, north, 350, north + 22)
+        if i <= 4:
+            inner = axial(box(250, 56.7, 280, 82) if sign == 1 else box(250, -82, 280, -57.6))
+        else:
+            end = 223.7 if i < 7 else 143.7
+            inner = axial(box(end, min(36 * sign, 68 * sign), end + 20, max(36 * sign, 68 * sign)))
+        building(key, g.difference(bridge), 21.28, 5, c=["b7603c", "ae5339", "b56b45"][i % 3],
+                 lower=(outer.union(inner), 17.048, 4))
+        m = layers3["block/" + key]
+        m.south_bar_limit = north
+        connectors(m, g.intersection(bridge))
     laboratories()
     from south import medical, add_frames
 
@@ -282,22 +301,15 @@ def precincts():
         m = layers3["block/" + key]
         m.foundation = g
         X, Y, U, V = g.bounds
-        m.cuboid(U - 1.91, V - 9.24, 0.19, 7.15, 14.48, 35.01, "dadcd5")
-        for i in [-1, 1]:
-            m.cuboid(U + 1.74, V - 9.24 + i * 5.31, 0.2, 0.18, 1.46, 34.41, "345969")
-            for j in range(11):
-                m.cuboid(U + 1.86, V - 9.24 + i * 5.31, 0.21 + j * 3.14, 0.16, 1.54, 0.39, "c1c9c8")
-                m.cuboid(U + 1.87, V - 9.24 + i * 5.31, 2.31 + j * 3.14, 0.14, 1.49, 0.067, "8e9da0")
-            m.cuboid(U + 1.72, V - 9.24 + i * 6.73, 0.14, 0.34, 0.83, 34.91, "c9ceca")
-            m.cuboid(U + 1.76, V - 9.24 + i * 0.51, 0.2, 0.16, 0.078, 34.63, "9b9d94")
-        # Red stair overrun beside the pale spine, visible behind the gym in the school photograph.
-        m.cuboid(U - 7.41, V - 6.89, 34.91, 5.39, 7.42, 3.18, "b8623d")
-        m.cuboid(U - 7.41, V - 6.89, 38.09, 5.62, 7.62, 0.22, chalk)
+        # The pale core belongs inside the stepped outline, not in a
+        # second 14 m deep tower outside the east re-entrant corner.
+        mid = (X + U) / 2
+        cy = V - 9.45
+        assert g.covers(rect(mid, cy, 5.62, 7.62))
+        m.cuboid(mid, cy, 34.91, 5.39, 7.42, 3.18, "b8623d")
+        m.cuboid(mid, cy, 38.09, 5.62, 7.62, 0.22, chalk)
         for side in (-1, 1):
-            m.cuboid(U - 7.5, V - 6.89 + 3.73 * side, 35.77, 1.32, 0.13, 1.51, glass)
-        m.cuboid(U - 2.18, V - 9.24, 35.18, 7.65, 14.77, 0.36, chalk)
-        for j in range(1, 11):
-            m.cuboid(U + 1.678, V - 9.24, 0.21 + 3.14 * j, 0.035, 9.04, 0.033, "afb6b5")
+            m.cuboid(mid, cy + 3.73 * side, 35.77, 1.32, 0.13, 1.51, glass)
     for k, j, n in [
         ("交流中心 · 大学城中心酒店", 63751, 8),
         ("医保中心", 63943, 7),
@@ -305,7 +317,7 @@ def precincts():
         ("学生服务中心", 63864, 3),
         ("生活区商铺", 63865, 2),
         ("生活区配楼", 63929, 4),
-        ("西门服务楼", 63750, 2),
+        ("西门服务楼", 63750, 1),
     ]:
         if j == 63751:
             from streetphotos import hotel
@@ -315,8 +327,18 @@ def precincts():
             from site_details import cold_station
 
             cold_station(k, shape(j))
+        elif j == 63943:
+            # 5L-053: 2F at emergency end, H=25.2 on sheet. Height
+            # division inferred from the return and the two-tier front.
+            front = P([(-280, 698), (-249.255, 683.888), (-231.021, 675.516),
+                       (-228.613, 680.791), (-212, 680), (-212, 650), (-280, 650)])
+            building(k, shape(j), 25.2, n, lower=(front, 9.32, 2))
+        elif j == 63929:
+            # 5L-057: 4F at NW tip only. H is for the building as a whole.
+            tip = P([(-270, 731.7), (-252.007, 737.099), (-253, 755), (-270, 755)])
+            building(k, shape(j), 13.8, n, lower=(shape(j).difference(tip), 10.38, 3))
         else:
-            building(k, shape(j), 25.2 if j == 63943 else n * 3.91, n)
+            building(k, shape(j), 9.15 if j == 63865 else n * 3.91, n)
     dining()
     from streetphotos import canteen
 
@@ -344,7 +366,7 @@ def precincts():
     from village import renhouli
 
     renhouli()
-    building("游泳场配楼", chain(63752, 63757), 8, 2)
+    building("游泳场配楼", chain(63752, 63757), 5.15, 1, "pool")
 
 
 def core():
@@ -353,69 +375,23 @@ def core():
 
     library(m)
     m = Mesh("block/音乐厅")
-    from field_details import auditorium
     from concert import build
     from library import music_link
 
     build(m)
     music_link(m)
-    m = Mesh("block/学术大讲堂")
+    m = Mesh(lecture_hall.LAYER)
     g = chain(63801, 63807)
     blocks.append(g)
     mark("学术大讲堂", 77, 70, 22)
-    m.skin(g.buffer(3.2), 0.29, "d3ccc2", -0.32)
-    m.skin(g, 16.65, "b96a48", 0.24)
-    m.skin(g.buffer(0.22), 7.6, "274651", 2.33)
-    for k in range(6):
-        m.skin(g.buffer(0.37), 2.6 + k * 0.91, steel, 2.53 + k * 0.91)
-    for k in range(9):
-        m.skin(g.buffer(0.062), 8.22 + k * 0.94, "98543c", 8.19 + k * 0.94)
-    q = g.intersection(box(24, 40, 83, 99))
-    m.skin(q, 20.4, "455d6b", 16.54, oxide)
-    for k in range(16):
-        m.skin(q.intersection(box(25 + 3.55 * k, 40, 25.1 + 3.55 * k, 99)), 20.5, steel)
-    m.cuboid(94, 75, 16.6, 21, 31, 3, "945039")
-    auditorium(m)
+    lecture_hall.build(m, g)
 
 
 def recreation():
-    m = Mesh("block/体育馆")
-    g = shape(63789)
-    blocks.append(g)
-    mark("体育馆", -194, 243, 31)
-    m.skin(g.buffer(3), 0.3, sand, -0.02)
-    m.skin(g.buffer(-2), 13.64, "7b7974", 0.24, "314c52")
-    for x, y, a, w, _ in sides(g):
-        if w < 5:
-            continue
-        B = m.frame(x, y, a)
-        for j in range(round(w / 4.32) + 1):
-            B(j * w / round(w / 4.32) - w / 2, 0.21, 0, 0.73, 1.85, 14.17, chalk)
-        for z in (5.99, 12):
-            B(0, 0.3, z, w, 2.91, 0.64, chalk)
-    from groundstudy import gym_roof
+    import gymnasium
 
-    for k in range(4):
-
-        def ray(u, v):
-            return gym_roof(k, u, v)
-
-        for i in range(32):
-            u = i / 16 - 1
-            for j in range(12):
-                v = j / 12
-                m.quad(
-                    ray(u, v),
-                    ray(u + 1 / 16, v),
-                    ray(u + 1 / 16, v + 1 / 12),
-                    ray(u, v + 1 / 12),
-                    "ebeee8" if i % 2 else "e3e4e1",
-                )
-            m.pipe([ray(u, j / 12) for j in range(13)], 0.44 if i == 0 else 0.056, steel)
-            m.beam(ray(u, 1), ray(u + 1 / 16, 1), 0.51, 0.51, chalk)
-        a, b, h = ray(-1, 1)
-        m.beam((a + (a + 193) * 0.15, b + (b - 243) * 0.12, 0.3), (a, b, h), 1, 0.69, chalk)
-    m.skin(disk(-193.55, 243.46, 5.6), 31, chalk, 28.63, glass)
+    mark("体育馆", *gymnasium.CENTRE, 32)
+    gymnasium.build()
     from sports import tracks, track_site
 
     for track in tracks:
@@ -436,28 +412,9 @@ def recreation():
             for t in (-1, 1):
                 B(t * 3.68, s * 52.5, 0.25, 0.12, 0.12, 2.45, chalk)
             B(0, s * 52.5, 2.67, 7.5, 0.12, 0.12, chalk)
-        if y < 0:
-            blocks.append(shape(63790))
-            for j in range(17):
-                B(-50 - j * 0.84, 0, 0.1, 0.86, 88, 3.2 + j * 0.51, "949da3")
-                for k in range(8):
-                    B(-50 - j * 0.84, -38.5 + 11 * k, 3.3 + j * 0.51, 0.5, 10, 0.3, "547f9d")
+    import stadium
 
-            def point(u, v, z):
-                dx, dy = xy(u, v, a)
-                return (x + dx, y + dy, z)
-
-            B(-60.5, 0, 18.7, 24, 88, 0.55, chalk)
-            for i in range(12):
-                v = -43.5 + i * 87 / 11
-                B(-66, v, 0, 0.4, 0.44, 25.53, "b9c2bf")
-                for j in (-72, -49):
-                    m.beam(point(-66, v, 25.5), point(j, v, 19.1), 0.145, 0.145, chalk, 6)
-                B(-60.5, v, 18.3, 24, 0.21, 0.41, steel)
-            for sign in [-1, 1]:
-                for j in range(11):
-                    B(-50 - j * 0.85, sign * 54, 0.14, 0.87, 18.6, 2.7 + j * 0.48, "b26c53")
-                    B(-50 - j * 0.85, sign * 54, 2.84 + j * 0.48, 0.62, 17.7, 0.18, "ddd9cc")
+    stadium.build()
     from field_details import sports_edges, east_crossing
 
     sports_edges()
@@ -657,14 +614,29 @@ def forest():
             continue
         if not fixed.contains(Point(p.x + 6, p.y)):
             plant(p.x + 6, p.y, 0, 3.47, 3)
+    from dorm_courts import roadside_tree
+
     for i in range(15):
         canopy(i, True)
         m = canopy(i, False)
         for X, Y, Z, w, K in trees:
             variant = (10, 13, 14)[floor(13.51 * X + 27.19 * Y) % 3] if K == 10 else K
             if variant == i:
+                # Fit the roadside wells after variant selection so other
+                # trees retain their seeded dimensions and orientations.
+                well = roadside_tree(X, Y)
+                if well:
+                    X, Y = well
+                    Z = 0.19
                 m.inst(X, Y, Z, w, r.uniform(-pi, pi), w * r.uniform(0.85, 1.15))
+    from hotel_sports import plant_terrace
+    from volleyball import plant_beds
+    import west_courts
+
     shrubbery()
+    plant_terrace(layers3["trees/shrub"])
+    plant_beds(layers3["trees/shrub"])
+    west_courts.planting(layers3["trees/shrub"])
     print("Trees", len(trees))
     outer_groups()
 
@@ -683,14 +655,13 @@ if __name__ == "__main__":
 
     campus_views(plant)
     walks()
-    from groundstudy import b11, b2, transit, approach, towers, public_blocks
+    from groundstudy import b11, b2, transit, approach, towers
 
     b11()
     b2()
     transit()
     approach()
     towers()
-    public_blocks()
     from lakeside import lake_details
 
     lake_details(plant)
@@ -698,10 +669,19 @@ if __name__ == "__main__":
 
     build_entries()
     forest()
+    from stadium import clear_stand
+    from south_courts import clear_crowns
+
+    clear_stand()
+    clear_crowns()
+    import sports_garden
+
+    sports_garden.build()
     from relief import build_relief
     from concert import COURT, forecourt
 
-    ground_keep.append(COURT)
+    # Keep the contour hill east of tennis off the new brick sidewalk.
+    ground_keep.extend([COURT, box(-118.865, 390.24, -111.94, 474.6)])
     build_relief()
     from closeup import garden, verge
 
@@ -719,4 +699,20 @@ if __name__ == "__main__":
 
     forecourt()
 
-    save(levels=build_levels(layers3))
+    from bridgeheads import plant_bridgeheads
+    from bridges import build_spans
+    from sports_terrace import build_terrace
+
+    import dorm_courts
+
+    levels = build_levels(layers3)
+    dorm_courts.build_aprons(*levels)
+    build_terrace(*levels)
+    lecture_hall.entrance(*levels)
+    build_spans(*levels)
+    plant_bridgeheads()
+
+    import c7_plaza
+
+    c7_plaza.build(levels[0])
+    save(levels=levels)

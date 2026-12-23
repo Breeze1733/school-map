@@ -293,13 +293,6 @@ def tower():
         C(0, 0.04, 49.4, 18.42, 1.58, TOP - 49.4, BRICK)
         for h in np.arange(47, 49.4, 0.48):
             C(0, 0.16, h, 15.61, 1.94, 0.16, FRAME)
-    # Return canopy at the lake end.
-    for side in (-1, 1):
-        v = y if side < 0 else Y
-        m.cuboid(68.21, v + side * 2.55, 4.19, 12.97, 6.1, 0.59, BRICK)
-        m.cuboid(68.21, v + side * 2.55, 4.78, 13.11, 6.23, 0.13, COPING)
-        for u in (62.41, 72.59):
-            m.cuboid(u, v + side * 4.72, 0.14, 0.51, 0.51, 4.07, BRICK)
     tags["A5"] = [cx, cy, TOP]
     tags["A4 与 A5 连廊"] = [37.3, 441.92, 16.6]
 

@@ -12,12 +12,21 @@ palms = []
 def hotel(key, g):
     m = Mesh("block/" + key)
     tags[key] = [31, 788, 32]
-    # Stepped entrance front. The original sheet only supplies the outside outline.
-    high = g.intersection(box(-20, 764, 81, 789))
-    west = g.intersection(box(-20, 789, 4, 823))
-    low = g.intersection(box(-20, 804, 50, 823))
-    lobby = g.difference(join([high, west, low])).difference(box(4, 789, 32, 804))
-    whole = join([high, west, low, lobby])
+    # 1-25. The standard contour encloses two unhatched courts. Recover
+    # the inside edges of their triangulated ink strokes (建筑轮廓线).
+    for ref in (40463, 40464):
+        stroke = sh.union_all([P(triangle) for triangle in routes[ref]])
+        g = g.difference(P(stroke.interiors[0]))
+    # 35752, 36135/38, 36073/95 and 36148 mark the changes of volume.
+    high = g.intersection(P([(-20, 760), (82, 760), (82, 786.181),
+                             *points(36135)[::-1], (-20, 777.466)]))
+    podium = g.difference(high)
+    west = podium.intersection(P([(-20, 775), (22, 775), (22, 804.071),
+                                  *points(36073)[::-1], (55, 827), (-20, 827)]))
+    east = podium.difference(west)
+    lobby = east.intersection(P([(50.745, 786.181), (83, 786.181), (83, 818)]))
+    low = east.difference(lobby)
+    whole = g
     blocks.append(whole)
 
     def screen(B, u, v, z, w, h):
@@ -27,27 +36,31 @@ def hotel(key, g):
         for t in np.linspace(-w / 2, w / 2, 5):
             B(u + t, v - 0.24, z, 0.09, 0.19, h, metal)
 
-    for footprint, h in [(high, 31.5), (west, 26.53), (low, 15.3), (lobby, 7.68)]:
+    # The entrance photograph shows eight screen divisions at the high
+    # end, three opposite. These are facade modules, not measured levels.
+    volumes = [(high, 31.5, 8), (west, 15.3, 3), (low, 10.6, 2), (lobby, 7.68, 1)]
+    for footprint, h, steps in volumes:
         m.skin(footprint, h, "a29e93", 0.08, brick if footprint != lobby else chalk)
         m.skin(footprint.buffer(0.07).difference(footprint.buffer(-0.28)), h + 0.71, brick, h - 0.34)
         for x, y, a, w, inside in sides(sh.orient_polygons(footprint)):
             if w < 3.2:
                 continue
             B = m.frame(x, y, a)
-            if whole.contains(Point(x + 0.45 * sin(a), y - 0.45 * cos(a))):
-                continue
+            probe = Point(x + 0.45 * sin(a), y - 0.45 * cos(a))
+            adjacent = max((height for part, height, _ in volumes if part.contains(probe)), default=0)
             if footprint == lobby:
                 continue
-            steps = 8 if h > 30 else 7 if h > 20 else 4
             step = (h - 1.26) / steps
             count = max(1, round((w - 0.98) / 2.52))
             pitch = (w - 0.98) / count
             for j in range(steps):
                 z = 0.08 + j * step
+                if z + 0.55 < adjacent:
+                    continue
                 B(0, -0.06, z + step - 0.18, w, 0.29, 0.16, "94482f")
                 for i in range(count):
                     u = (i + 0.5) * pitch - w * 0.5 + 0.49
-                    if footprint == high and y > 788 and x + u > 73:
+                    if footprint == high and y > 786 and x + u * cos(a) > 71.7:
                         continue
                     B(u, -0.092, z + 0.64, 1.25, 0.24, step - 0.99, "e2d7c0")
                     B(u, -0.231, z + 0.75, 1.059, 0.078, step - 1.24, glass)
@@ -55,7 +68,7 @@ def hotel(key, g):
                     B(u, -0.291, z + step * 0.59, 1.13, 0.051, 0.085, "c4c6bc")
                     B(u, -0.207, z + 0.55, 1.43, 0.5, 0.126, "d19f78")
     # The two projecting volumes have different heights, silver slats and terracotta spandrels.
-    for X, Y, n, step in [(75.4, 790, 8, 3.78), (47.5, 814.86, 4, 3.56)]:
+    for X, Y, n, step in [(75.4, 789.24, 8, 3.78), (44.5, 817.7, 3, 4.76)]:
         h = n * step
         m.cuboid(X, Y, 0.12, 7.43, 7.52, h + 0.14, brick)
         for t in (pi, pi / 2):
@@ -63,14 +76,14 @@ def hotel(key, g):
             for j in range(n):
                 screen(B, 0, -3.79, 0.38 + j * step, 7.04, step - 0.33)
     # Central vertical glass bay, high brick cap and recessed white lobby.
-    m.cuboid(31.35, 791.14, 6.1, 5.09, 5.53, 25.7, glass)
+    m.cuboid(44.3, 788.55, 6.1, 5.09, 5.53, 25.7, glass)
     for a in (pi, pi / 2, -pi / 2):
-        B = m.frame(31.35, 791.14, a)
+        B = m.frame(44.3, 788.55, a)
         for t in (-2.42, 0, 2.42):
             B(t, -2.79, 6.1, 0.24, 0.23, 25.73, metal)
         for j in range(7):
             B(0, -2.8, 6.21 + 3.69 * j, 5.01, 0.21, 0.13, metal)
-    m.cuboid(31.35, 791.14, 31.74, 5.28, 5.78, 3.39, brick)
+    m.cuboid(44.3, 788.55, 31.74, 5.28, 5.78, 3.39, brick)
     a = 2.346
     X, Y = 57.85, 803.84
     B = m.frame(X, Y, a)
@@ -119,7 +132,7 @@ def hotel(key, g):
     for j in range(3):
         B(0, -2.17 - 0.53 * j, 0.215, 11.92, 0.53, 0.12 * (3 - j), "bfc1b9")
     # Recessed lintel on the upper guest floor.
-    m.cuboid(53, 789.26, 30.66, 36.5, 0.69, 1.72, "cc7750")
+    m.cuboid(59.22, 786.41, 30.66, 24.2, 0.69, 1.72, "cc7750")
     for x in (71.2, 75.3, 79.4, 83.5, 87.6):
         m.skin(disk(x, 796.7, 1.26), 0.36, "698044", 0.08)
         palms.append((x, 796.7))
@@ -181,29 +194,15 @@ def gym_front():
     m = Mesh("street/体育馆南坪与商铺过街")
     # South end of the plaza. The corner lawn edges are from the plan.
     apron = box(-231, 159.5, -130, 199).difference(join([landscape, drive, shape(63789)]))
-    m.skin(apron, 0.176, "cdc6b5", 0.021)
+    from gymnasium import PAVING
+
     ground_keep.append(apron)
+    apron = apron.difference(PAVING)
+    m.skin(apron, 0.176, "cdc6b5", 0.021)
     for x in np.arange(-229, -130, 4.36):
         m.skin(rect(x, 182, 0.179, 27).intersection(apron), 0.186, "ac9b89")
     for y in [169.1, 175.87, 185.6, 191.1]:
         m.skin(rect(-178, y, 98, 0.19).intersection(apron), 0.189, "ac9986")
-    # A pair of splayed braces and a narrow skylight on each of the four roof edges.
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-
-        def pt(d, z):
-            return (-193.55 + dx * d, 243.46 + dy * d, z)
-
-        d = 39.81 if dx else 55.8
-        for t in [-0.56, 0.56]:
-            X, Y, Z = pt(d + 10, 0.3)
-            U, V, W = pt(d, 12.79)
-            m.beam((X + t * dy, Y - t * dx, Z), (U + t * dy, V - t * dx, W), 0.54, 0.61, chalk, 6)
-        m.pipe(
-            [pt((1 - q) * d, 30.21 - 17.42 * (1 - q) ** 0.73 + 0.07) for q in np.linspace(0.02, 0.88, 23)],
-            0.49,
-            "567286",
-            6,
-        )
     # Street furniture at the corner visible in the 2026 shop photo.
     g, w = roads[7]
     t = g.project(Point(-381, 519))

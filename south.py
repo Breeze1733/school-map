@@ -80,9 +80,6 @@ def medical(building):
         g1 = disk(x, y, 5)
         m.skin(g1.buffer(1.65), 0.25, "d0cbbd", -0.03)
         m.skin(g1, 0.38, "739357", 0.25)
-    for x in [71, 133]:
-        m.cuboid(x, -428, 22.4, 11, 7, 2.93, brick)
-        m.cuboid(x, -428, 25.34, 11.52, 7.57, 0.21, white)
 
 
 def add_frames():

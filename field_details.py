@@ -8,57 +8,6 @@ steel = "3c5052"
 rust = "b76b4e"
 
 
-def auditorium(m):
-    # Turquoise glazed corner and brick shaft at the inside of the south elevation.
-    B = m.frame(81.19, 50.4, 0)
-    B(0, 1.92, 0.16, 5.22, 5.14, 21.51, rust)
-    B(-1.89, -0.82, 0.13, 1.96, 0.58, 20.2, "2c6872")
-    B(-2.81, 0.41, 0.13, 0.24, 2.84, 20.2, "2c6872")
-    for z in np.arange(0.21, 20.42, 1.56):
-        B(-1.89, -1.15, z, 2.04, 0.096, 0.088, steel)
-        B(-2.95, 0.38, z, 0.095, 3.1, 0.088, steel)
-    for t in (-2.84, -1.91, -0.94):
-        B(t, -1.15, 0.16, 0.082, 0.091, 20.2, steel)
-    for t in (-0.74, 0.44, 1.54):
-        B(-2.96, t, 0.16, 0.072, 0.074, 20.2, steel)
-    B(0.95, -0.733, 17.67, 2.77, 0.3, 0.84, "365461")
-    for t in (6.35, 10.52, 14.7, 18.86):
-        B(0.24, -0.69, t, 4.61, 0.084, 0.046, "905c49")
-    for x in np.arange(84.5, 113, 2.76):
-        m.cuboid(x, 53.412, 2.43, 0.077, 0.22, 5.24, steel)
-        m.cuboid(x, 53.77, 7.71, 0.054, 0.19, 8.9, "914f3a")
-    # Mullions follow the curved side of the pond, not a single planar strip.
-    shell = chain(63801, 63807)
-    facade = shell.exterior.intersection(box(47, 42, 78.68, 54))
-    for curve in sh.get_parts(facade):
-        if curve.length < 0.31:
-            continue
-        for t in np.linspace(0.05, curve.length - 0.05, max(2, round(curve.length / 1.51))):
-            pt = curve.interpolate(t)
-            q = curve.interpolate(t + 0.034)
-            a = atan2(q.y - pt.y, q.x - pt.x)
-            F = m.frame(pt.x, pt.y, a)
-            # Direction of the polygon boundary varies with the source drawing.
-            sign = 1 if shell.contains(Point(pt.x - 0.2 * sin(a), pt.y + 0.2 * cos(a))) else -1
-            F(0, -sign * 0.338, 2.35, 0.076, 0.24, 5.37, steel)
-            F(0, -sign * 0.059, 7.65, 0.034, 0.084, 12.59, "8e503f")
-            F(0, -sign * 0.071, 0.36, 0.038, 0.12, 1.98, "934d35")
-    for x in (64.32, 69.51, 74.92):
-        for z in (9.47, 10.79, 12.11):
-            m.cuboid(x, 43.99 if x > 67 else 44.83, z, 0.29, 0.47, 1.23, "32494f")
-    for s in (-1, 1):
-        B(2.39 * s, -0.72, 0.29, 0.074, 0.127, 21.23, "935440")
-    for u in (-0.68, 1.53):
-        B(u, -0.757, 2.12, 0.49, 0.18, 4.27, "30464b")
-    for z in np.arange(2.15, 6.52, 0.76):
-        B(1.53, -0.862, z, 0.57, 0.073, 0.071, steel)
-    # Square stone perimeter and narrow planted border.
-    p = box(84, 47, 111, 49.1).difference(water)
-    m.skin(p, 0.49, "bdb6a5", 0.012)
-    m.skin(p.buffer(-0.22), 0.91, "537634", 0.46)
-    ground_keep.append(p)
-
-
 def east_crossing():
     # View looking north. Sidewalk and two crossings straddle the junction with R09.
     m = Mesh("street/体育馆与教学区路口")
@@ -147,12 +96,6 @@ def sports_edges():
                 m.beam((*a, z), (*b, z), 0.046, 0.046, "304843", 5)
             net.quad((*a, 0.18), (*b, 0.18), (*b, h), (*a, h), "304844")
 
-    # BV1A7SoYaE9J, 03:07-03:12. The high green backstop follows
-    # the four court baselines south of the stairs, not the stair rail.
-    from bridges import court_fence, northXY
-
-    fence(L([northXY(107.5, court_fence), northXY(182.2, court_fence)]), 4.8)
-
     from sports import tracks
 
     for x, y, a, half, radius, side, key in tracks:
@@ -160,6 +103,10 @@ def sports_edges():
         def pt(u, v):
             dx, dy = xy(u, v, a)
             return (x + dx, y + dy)
+
+        # The inferred oval crosses the south sidewalk at both bends.
+        # End the mesh before the walk, allowing for the post radius.
+        exclude = border.buffer(0.16)
 
         def perimeter(s, t):
             return L([pt(50.8 * cos(v), s * half + 50.8 * sin(v)) for v in t])
@@ -174,36 +121,15 @@ def sports_edges():
                     )
                 elif end > 0.9 and side == -1 and s == 1:
                     p = L(list(p.coords)[:30] + [pt(-39, 74), pt(-49, 74)])
-                for q in sh.get_parts(p.difference(drive.buffer(0.44))):
+                for q in sh.get_parts(p.difference(exclude)):
                     if q.length > 1.4:
                         fence(q, 3.28)
             if x < -300 or s == 1:
                 for start, end in [(-half, -3), (3, half)]:
                     seg = L([pt(s * 50.8, start), pt(s * 50.8, end)])
-                    for q in sh.get_parts(seg.difference(drive.buffer(0.44))):
+                    for q in sh.get_parts(seg.difference(exclude)):
                         if q.length > 1.4:
                             fence(q, 3.28)
-
-    def light(x, y):
-        if drive.distance(Point(x, y)) < 0.62:
-            return
-        m.beam((x, y, 0.13), (x, y, 11.62), 0.121, 0.078, steel, 8)
-        m.cuboid(x, y, 11.57, 1.63, 0.16, 0.11, steel)
-        for s in (-1, 1):
-            m.cuboid(x + s * 0.53, y, 11.67, 0.54, 0.47, 0.51, steel)
-            m.cuboid(x + s * 0.53, y - 0.245, 11.71, 0.47, 0.055, 0.39, ivory)
-        ground_keep.append(disk(x, y, 1.19))
-
-    for indices in [[45362, 45278, 45026, 45110, 45194], [44173, 43669, 43753, 43837], [44005, 44089, 43921]]:
-        pts = [L(points(i)).centroid for i in indices]
-        left = min(pts, key=lambda p: p.x)
-        right = max(pts, key=lambda p: p.x)
-        for s in (-1, 1):
-            dx, dy = xy(0, s * 15.32, 0.21)
-            for p in (left, right):
-                light(p.x + dx, p.y + dy)
-            if (indices[0] == 45362 and s < 0) or (indices[0] == 44005 and s > 0):
-                fence(L([(p.x + dx, p.y + dy) for p in (left, right)]), 3.66)
 
 
 SECOND_CENTRE = (-290.02, 564.05)

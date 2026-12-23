@@ -107,9 +107,10 @@ def public_fronts():
     # Characteristic passages around the B buildings, roof ducts run in parallel pairs.
     for i, idx in enumerate((63797, 63838, 63798, 63839, 63799, 63840), 3):
         m = layers3["block/B" + str(i)]
+        # Keep the provisional outer ducts on the five-storey south bar.
+        roof = shape(idx).intersection(box(0, -400, 350, m.south_bar_limit))
         g = (
-            shape(idx)
-            .intersection(axial(box(0, 101 if i % 2 else -184, 330, 180 if i % 2 else -110)))
+            roof.intersection(axial(box(0, 101 if i % 2 else -184, 330, 180 if i % 2 else -110)))
             .buffer(-1.8)
         )
         for x, y, a, w, _ in sides(g.simplify(0.86)):
@@ -117,12 +118,17 @@ def public_fronts():
                 continue
             B = m.frame(x, y, a)
             for v in (1.4, 2.07):
+                dx, dy = xy(0, v, a)
+                if not roof.covers(rect(x + dx, y + dy, w - 1, 0.31, a)):
+                    continue
                 B(0, v, 22.41, w - 1, 0.31, 0.27, light)
                 for u in np.arange(1.85 - w / 2, w / 2 - 1, 5.8):
-                    B(u, v, 21.58, 0.22, 0.19, 0.86, gray)
+                    B(u, v, 21.54, 0.22, 0.19, 0.90, gray)
             for u in np.arange(4 - w / 2, w / 2 - 3, 10.6):
                 dx, dy = xy(u, 2.99, a)
-                m.beam((x + dx, y + dy, 21.6), (x + dx, y + dy, 23.33), 0.45, 0.37, light, 9)
+                if not roof.covers(Point(x + dx, y + dy).buffer(0.49)):
+                    continue
+                m.beam((x + dx, y + dy, 21.54), (x + dx, y + dy, 23.33), 0.45, 0.37, light, 9)
                 m.beam((x + dx, y + dy, 23.33), (x + dx, y + dy, 23.46), 0.49, 0.47, gray, 9)
     # West residential towers, finish wall rather than deep balconies along the concrete core.
     for i, (key, X, Y, a) in enumerate(

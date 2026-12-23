@@ -1,7 +1,7 @@
 """Aprons, roadside paving and flush kerbs at the two campus footbridges."""
 
 from terrain import *
-from bridges import court_fence, court_row, northXY, north_foot, north_start, southXY, south_foot
+from bridges import court_fence, court_row, northXY, north_foot, north_start, southXY, south_foot, south_exit_xy
 
 
 # Cross only the campus roads. The north-west zebra is on the stem of
@@ -146,15 +146,133 @@ def dropped_kerbs(m):
                     B(i * 0.162, side * (w / 2 + 2.73) + j * 0.156, 0.208, 0.07, 0.07, 0.012, "d0b37d")
 
 
+# Grey path, trees and low edge seen in BV1Pg411w7fX (00:57–01:18).
+# The spacing and section are inferred. Leave both ends of the row open.
+TENNIS_WALK = L([northXY(north_start, 0), northXY(north_start - 4, 0), (-129, 486), (-109, 478), (-94, 474)])
+WELL_ROW = TENNIS_WALK.offset_curve(4.68)
+WELLS = []
+for station in range(7, 48, 8):
+    centre = WELL_ROW.interpolate(station)
+    tangent = WELL_ROW.interpolate(station + 0.1)
+    angle = atan2(tangent.y - centre.y, tangent.x - centre.x)
+    WELLS.append(rect(centre.x, centre.y, 1.94, 1.94, angle))
+WALL_RUNS = [substring(WELL_ROW, s + 0.96, s + 7.04) for s in range(7, 47, 8)]
+
+
+def tennis_edge(m):
+    for pit in WELLS:
+        soil = pit.buffer(-0.17, join_style=2)
+        m.skin(pit.difference(soil), 0.39, "c1b6a1", -0.05, "a59b88")
+        m.skin(soil, 0.27, "80674f", 0)
+    for run in WALL_RUNS:
+        m.skin(line(run, 0.38), 0.68, "9f968a", -0.12)
+        m.skin(line(run, 0.49), 0.76, "d6cdbd", 0.66)
+    # Narrow stone margins and movement joints break up the exposed run.
+    for side in (-1, 1):
+        m.skin(line(TENNIS_WALK.offset_curve(side * 3.53), 0.14), 0.214, "a19c90", 0.15)
+    for s in np.arange(2.8, TENNIS_WALK.length, 4.6):
+        pt = TENNIS_WALK.interpolate(s)
+        q = TENNIS_WALK.interpolate(s + 0.1)
+        m.skin(rect(pt.x, pt.y, 0.041, 6.91, atan2(q.y - pt.y, q.x - pt.x)), 0.207, "918c83")
+
+
+def plant_bridgeheads():
+    # Place these trees after building the forest so the other crowns keep
+    # their random sequence. Leave the tree wells and low wall unobstructed.
+    reserve = line(WELL_ROW, 6.2)
+    for name, rows in instances.items():
+        if name.startswith("trees/"):
+            rows[:] = [r for r in rows if not reserve.contains(Point(*r[:2]))]
+    layers3["trees/1"].inst(*D4_WELL.centroid.coords[0], 0.28, 3.5, 0.54, 4.6)
+    for i, pit in enumerate(WELLS):
+        tree = layers3[f"trees/{(1, 0, 3)[i % 3]}"]
+        tree.inst(pit.centroid.x, pit.centroid.y, 0.26, 2.8 + 0.32 * cos(i), i * 2.39, 3.9 + 0.33 * sin(i))
+
+
+# The D4 street photo shows a brick verge and a square well beyond
+# the side steps. Keep the clear descent between the pit and the building.
+D4_WELL = rect(*south_exit_xy(10.8, 5.75), 1.32, 1.32, -0.60)
+GYM_TILES = P([southXY(u, v) for u, v in [(-8, -6.3), (-8, 6.3), (0, 6.3), (0, -6.3)]])
+
+
+def pave_cells(m, patch, tone):
+    # No long diagonals across the grade breaks at either bridge mouth.
+    from grades import STEP
+
+    west, south, east, north = patch.bounds
+    for x in range(floor(west / STEP) * STEP, ceil(east), STEP):
+        for y in range(floor(south / STEP) * STEP, ceil(north), STEP):
+            cell = patch.intersection(box(x, y, x + STEP, y + STEP))
+            if cell.area:
+                m.skin(cell, 0.2, tone)
+    # Close only the exposed perimeter, never the internal cell boundaries.
+    for part in parts(patch):
+        ring = list(part.exterior.segmentize(0.5).coords)
+        for a, b in zip(ring, ring[1:]):
+            m.quad((*a, 0.2), (*b, 0.2), (*b, 0.01), (*a, 0.01), "aba89e")
+
+
+def d4_verge(m, clean):
+    road, width = roads[7]
+    q = road.project(Point(south_exit_xy(2, 4)))
+    kerb = substring(road, q - 19, q + 12).offset_curve(-width / 2 - 1.94)
+    brick = line(kerb, 3.34).intersection(clean)
+    pave_cells(m, brick, "ac907e")
+    pit = D4_WELL
+    m.skin(pit, 0.29, "ada18d", 0.11)
+    m.skin(pit.buffer(-0.11, join_style=2), 0.296, "79654d")
+    x, y = pit.centroid.coords[0]
+    m.beam((x, y, 0.285), (x, y, 1.49), 0.185, 0.158, "e0dfcb", 10)
+    return brick
+
+
+def broad_leaves(m, side):
+    # Narrow clumps of arching leaves behind the tiled face in the gym panorama.
+    for i in range(10):
+        x, y = southXY(0.34 + (i % 2) * 0.4, side * (4.60 + 0.36 * (i // 2)))
+        for j in range(9):
+            angle = j * 2.4 + i
+            reach = 0.17 + j * 0.023
+            h = 0.71 - 0.04 * j + 0.09 * sin(i + j)
+            dx, dy = xy(reach, 0, angle)
+            u, v = xy(0, 0.051, angle)
+            a, b = x + dx * 0.41, y + dy * 0.41
+            m.add(
+                [
+                    (x, y, 0.61),
+                    (a + u, b + v, 0.64 + h * 0.71),
+                    (a - u, b - v, 0.64 + h * 0.71),
+                    (x + dx, y + dy, 0.63 + h),
+                ],
+                [(0, 1, 2), (2, 1, 3)],
+                ("789345", "94aa50", "617e32")[j % 3],
+            )
+
+
 def approaches():
     m = Mesh("street/天桥桥头")
     clean = paving().difference(join([drive.buffer(0.218), kerb_cuts(), *blocks]))
     # The round bed at the gym fork is visible in the school panorama.
     bed = disk(-210.6, 119.5, 3.42, 20)
-    clean = clean.difference(bed)
+    # Close the corner between the tennis perimeter walk and the curved
+    # north approach without stacking two coplanar footways.
+    clean = clean.difference(bed).union(box(-118.86, 474.6, -111.94, 479))
+    # Partition the two surface finishes instead of stacking nearly
+    # coplanar triangles that interpolate differently over the new grades.
+    strip = line(TENNIS_WALK, 7.2)
+    # The old diagonal edge of the apron cut through the gym entrance
+    # and left the southern planter suspended outside the paving.
+    shoulders = P([southXY(s, t) for s, t in [(-1, -6.5), (-1, 6.5), (1.25, 6.5), (1.25, -6.5)]])
+    clean = join([clean, strip, line(WELL_ROW, 2.28).buffer(1.0), GYM_TILES, shoulders])
     ground_keep.extend([clean, bed, kerb_cuts()])
-    m.skin(clean, 0.188, "c9c6bc", 0.01, "aba89e")
-    m.skin(clean.difference(clean.buffer(-0.29)), 0.196, "a7a79e")
+    gym = GYM_TILES
+    pave_cells(m, strip, "bcbab4")
+    pave_cells(m, gym, "d4cabc")
+    brick = d4_verge(m, clean)
+    plain = clean.difference(join([strip, gym, brick]))
+    m.skin(plain, 0.188, "c9c6bc", 0.01, "aba89e")
+    m.skin(plain.difference(clean.buffer(-0.29)), 0.196, "a7a79e")
+    tennis_edge(m)
     m.skin(bed, 0.47, "b2aba1", 0.03)
     m.skin(bed.buffer(-0.31), 0.59, "668743", 0.465)
     from wings import court_plants
@@ -170,17 +288,10 @@ def approaches():
         m.skin(planter, 0.59, "c6c1b3", 0.19)
         m.skin(planter.buffer(-0.105), 0.63, "668743", 0.59)
         x, y = planter.centroid.coords[0]
-        court_plants.append((x, y, 0.61, 1.31, 1))
+        court_plants.append((x, y, 0.61, 0.61, 1))
+        broad_leaves(m, side)
     # A single joint across the light square paving at the gym. No
     # repeated drains, posts or bands across the other bridge mouths.
-    gym = P([southXY(u, v) for u, v in [(-8, -6.3), (-8, 6.3), (0, 6.3), (0, -6.3)]]).intersection(clean)
-    m.skin(gym, 0.198, "d4cabc")
-    for u in np.arange(-7.8, 0, 0.3):
-        joint = line(L([southXY(u, v) for v in (-6.3, 6.3)]), 0.009)
-        m.skin(joint.intersection(gym), 0.202, "aba496")
-    for v in np.arange(-6.0, 6.1, 0.3):
-        joint = line(L([southXY(u, v) for u in (-8, 0)]), 0.009)
-        m.skin(joint.intersection(gym), 0.202, "aba496")
     m.skin(line(L([southXY(-0.06, v) for v in (-4, 4)]), 0.08).intersection(gym), 0.205, "807a71")
     # Paved maintenance strips along the boulevard, on the outside of each
     # carriageway. Avoid painting across the two flared street mouths.
@@ -206,17 +317,11 @@ def approaches():
 def north_edges(m, clean):
     from wings import court_plants
 
-    # The aerial shows court surfacing extending to the fence and a paved
-    # verge between the fence and the tree row, with no strip of lawn.
-    def court_strip(t0, t1):
-        return P([northXY(s, t) for s, t in [(107.5, t0), (182.2, t0), (182.2, t1), (107.5, t1)]])
+    from basketball import EAST, WEST, strip
 
-    runout = court_strip(-13.8, court_fence)
-    verge = court_strip(court_fence, -3.8)
-    ground_keep.extend([runout, verge])
-    m.skin(runout, 0.12, "c57964", 0.02)
-    m.skin(verge, 0.198, "cfb595", 0.02)
-    m.skin(court_strip(court_fence - 0.11, court_fence + 0.11), 0.38, "a09583", 0.12)
+    verge = strip(EAST, WEST, court_fence, -3.15).difference(clean)
+    ground_keep.append(verge)
+    m.skin(verge, 0.20, "cfb595", 0.02)
     # Square tree wells in the first shot of BV1Pg411w7fX, along the
     # canteen side of the walk. Retain a straight clear central passage.
     for s in court_row:
@@ -251,10 +356,6 @@ def north_edges(m, clean):
     for s in np.arange(north_foot + 0.9, 183, 1.55):
         zigzag = L([northXY(s + 0.23 * (i % 2), i * 0.32) for i in range(-13, 14)])
         m.skin(line(zigzag, 0.32).intersection(path), 0.204, "b77e71")
-    # The exposed approach continues onto a grey path past the tennis
-    # courts (00:57–01:18). Leave the entrance flush and unobstructed.
-    tennis = L([northXY(north_start, 0), (-129, 486), (-109, 478), (-94, 474)])
-    m.skin(tennis.buffer(3.6, cap_style="flat").intersection(clean), 0.198, "bcbab4")
     # A green see-through fence follows the east verge. Leave the west
     # footway clear under the paired columns. The hydrant is at the kerb.
     for a, b in [(37, 48), (86, 99)]:
